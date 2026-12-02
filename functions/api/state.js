@@ -9,8 +9,9 @@ export async function onRequestGet({ env, request }) {
     return o ? o.json() : null;
   };
   const wantClips = new URL(request.url).searchParams.get("clips") === "1";
-  const [status, insights, jobList] = await Promise.all([
-    getJson("state/status.json"), getJson("state/insights.json"), B.list({ prefix: "jobs/", limit: 12 })]);
+  const [status, insights, videos, jobList] = await Promise.all([
+    getJson("state/status.json"), getJson("state/insights.json"), getJson("state/videos.json"),
+    B.list({ prefix: "jobs/", limit: 20 })]);
   const jobs = (await Promise.all(jobList.objects.map((o) => getJson(o.key)))).filter(Boolean);
   let clips;
   if (wantClips) {
@@ -18,7 +19,8 @@ export async function onRequestGet({ env, request }) {
     clips = (await Promise.all(list.objects.map((o) => getJson(o.key)))).filter(Boolean);
   }
   return Response.json(
-    { mode: "private", status: status || { streamers: {} }, insights, clips, jobs },
+    { mode: "private", status: status || { streamers: {} }, insights, clips, jobs,
+      trending: videos ? { last_run: videos.last_trending_run || null } : null },
     { headers: { "cache-control": "no-store" } }
   );
 }

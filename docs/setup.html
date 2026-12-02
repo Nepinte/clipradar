@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup · ClipRadar</title>
+<script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=4">
+</head>
+<body>
+<main>
+<div class="ph1"><div><h1>Setup</h1><p>Do these once. Each button opens the right page. Ticks show what the bot can confirm is working.</p></div>
+<div class="acts"><a class="btn" id="aGuide" target="_blank" rel="noopener">Full guide</a></div></div>
+<section class="sec"><h2>Steps</h2><div id="steps"></div></section>
+<section class="sec"><h2>Your list <a id="aEdit" target="_blank" rel="noopener">Edit list →</a></h2><div id="list"></div></section>
+<section class="sec"><h2>How it works</h2><div class="rows">
+  <div class="rowi"><span class="av">1</span><div><b>Finds something to clip</b><span>Live streamers every 5 minutes, new uploads every hour, US trending every 3 hours.</span></div><span></span></div>
+  <div class="rowi"><span class="av">2</span><div><b>Finds the best moments</b><span>Loud reactions, Twitch chat going crazy, and YouTube's "most replayed" graph.</span></div><span></span></div>
+  <div class="rowi"><span class="av">3</span><div><b>Claude picks and writes</b><span>Drops boring moments, writes the title, description and hashtags.</span></div><span></span></div>
+  <div class="rowi"><span class="av">4</span><div><b>Posts and learns</b><span>Posts Shorts at your best hours, then learns from the views.</span></div><span></span></div>
+</div></section>
+</main>
+<script src="app.js?v=4"></script>
+<script>
+const { D, GH, esc, ago, fmtH } = CR;
+CR.menu("setup.html");
+const GUIDE = GH + "/blob/main/SETUP.md";
+aGuide.href = GUIDE; aEdit.href = GH + "/edit/main/streamers.json";
+const LOADOPTS = { clips: true, streamers: true };
+function draw(){
+  const ran = !!D.status.updated_at, ai = D.clips.some(c => c.category), posting = D.clips.some(c => ["scheduled","posted"].includes(c.post?.status)) || !!D.insights;
+  const S = [
+    [null, "Gmail alerts", "Secrets GMAIL_ADDRESS and GMAIL_APP_PASSWORD.", GH + "/settings/secrets/actions", "Secrets"],
+    [D.streamers.length && !D.streamers.some(s => s.name === "xQc" && D.streamers.length === 3) ? true : null, "Your streamers and channels", "Put the people you clip in streamers.json, or send the links to Claude.", GH + "/edit/main/streamers.json", "Edit list"],
+    [ran, "Start the bot", "Run the live checker once. After that it runs by itself.", GH + "/actions/workflows/watch.yml", "Run"],
+    [!!D.trending?.last_run, "US trending", "Add a free YOUTUBE_API_KEY, then run the video checker once.", GUIDE + "#youtube-videos--us-trending", "Guide"],
+    [D.private, "Private site", "Move the site and clips to Cloudflare so only you can open them.", GUIDE + "#private-website", "Guide"],
+    [ai || null, "Claude AI", "Add ANTHROPIC_API_KEY so Claude picks moments and writes titles.", GUIDE + "#claude-ai", "Guide"],
+    [posting || null, "YouTube posting", "Connect your channel in Upload-Post and add its 2 secrets.", GUIDE + "#youtube-posting", "Guide"],
+  ];
+  steps.innerHTML = `<div class="rows">${S.map(([ok, t, d, url, cta]) => `<div class="rowi ${ok ? "done" : ""}"><span class="box">${ok ? "✓" : ""}</span>
+    <div><b>${t}</b><span>${ok ? "Working." : d}${ok === null && !ok ? "" : ""}</span></div><a class="go" href="${url}" target="_blank" rel="noopener">${ok ? "View" : cta}</a></div>`).join("")}</div>`;
+  list.innerHTML = D.streamers.length ? `<div class="rows">${D.streamers.map(s => `<div class="rowi"><span class="av">${esc(s.name[0] || "?")}</span>
+    <div><b>${esc(s.name)}${s.live !== false && s.auto_clip !== false ? '<span class="pill on">live clips</span>' : ""}${s.videos ? '<span class="pill on">new videos</span>' : ""}<span class="pill ${s.post !== false ? "on" : ""}">${s.post !== false ? "auto-post" : "no auto-post"}</span></b><span>${esc(s.url)}</span></div>
+    <a class="go" href="${esc(s.url)}" target="_blank" rel="noopener">Open</a></div>`).join("")}</div>` : `<div class="empty">Your list is empty.</div>`;
+}
+
+async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }
+refresh();
+</script>
+</body>
+</html>

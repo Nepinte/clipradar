@@ -1,0 +1,38 @@
+name: Set site key
+
+# Run this after adding (or changing) the SITE_KEY secret. It saves a scrambled
+# fingerprint of your key (PBKDF2, never the key itself) so the lock screen can check it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make lock fingerprint
+        env:
+          SITE_KEY: ${{ secrets.SITE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, secrets, sys
+          key = os.environ.get("SITE_KEY", "")
+          if len(key) < 8:
+              sys.exit("Add a SITE_KEY secret with at least 8 characters first.")
+          salt, it = secrets.token_bytes(16), 600000
+          h = hashlib.pbkdf2_hmac("sha256", key.encode(), salt, it)
+          json.dump({"salt": base64.b64encode(salt).decode(), "iterations": it, "hash": base64.b64encode(h).decode()},
+                    open("docs/lock.json", "w"))
+          print("lock fingerprint saved")
+          PY
+      - name: Save
+        run: |
+          git config user.name "stream-tracker-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/lock.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "update site lock"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

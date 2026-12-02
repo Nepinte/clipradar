@@ -10,6 +10,20 @@ Do the sections in order. Every key or password goes into GitHub here:
 | `ANTHROPIC_API_KEY` | Claude picks the moments and writes titles |
 | `UPLOADPOST_API_KEY`, `UPLOADPOST_USER` | Posting to YouTube Shorts |
 | `YOUTUBE_API_KEY` | Finding videos trending in the USA |
+| `SITE_KEY` | Your encryption key for the lock screen |
+
+---
+
+## Lock screen (your encryption key)
+Your site opens on a lock screen. Only your key gets in.
+1. Make up a key, at least 8 characters. Something long is best, like `purple-tiger-river-2049`. Don't share it, and don't paste it in chats.
+2. Add it as the GitHub secret `SITE_KEY`.
+3. Open **Actions → Set site key → Run workflow**. This saves a scrambled fingerprint of the key (never the key itself) so the lock screen can check it.
+4. Open your site and enter the key. The device stays unlocked for 30 days. The **🔒 Lock** button at the top locks it again.
+
+To change the key, update the secret and run **Set site key** again.
+
+**On Cloudflare** (see Private website below), also add `SITE_KEY` in your Pages project: **Settings → Variables and Secrets → Add → Type: Secret**. Then the key is checked on the server, and nothing (no page, no clip) loads without it. On GitHub Pages the lock screen is only a front door, because GitHub's files are public.
 
 ---
 

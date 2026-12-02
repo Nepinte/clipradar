@@ -1,5 +1,5 @@
 name: Clip a YouTube video
-run-name: "Video ${{ github.event.inputs.name }}"
+run-name: "Video ${{ github.event.inputs.name }} (${{ github.event.inputs.source || 'channel' }})"
 
 on:
   workflow_dispatch:
