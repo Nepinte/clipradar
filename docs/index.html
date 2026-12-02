@@ -113,11 +113,12 @@ main{padding:22px 24px 60px;max-width:1600px;margin:0 auto}
 </head>
 <body>
 <header class="strip">
-  <div class="logo"><span class="eye" aria-hidden="true"></span>ClipRadar</div>
+  <a class="logo" href="../" style="text-decoration:none" title="Home"><span class="eye" aria-hidden="true"></span>ClipRadar</a>
   <div class="state" id="botState">bot <b>booting</b></div>
   <div class="counters" id="counters"></div>
   <div class="clock" id="clock" aria-label="UTC time">00:00:00</div>
   <nav class="actions">
+    <a class="act" href="../">Home</a>
     <a class="act" id="aAdd" target="_blank" rel="noopener">Add streamer</a>
     <a class="act" id="aScan" target="_blank" rel="noopener">Scan now</a>
     <a class="act go" id="aClip" target="_blank" rel="noopener">Record a stream</a>
@@ -237,7 +238,8 @@ function render(){
   if (key !== lastWallKey) {
     lastWallKey = key;
     wall.innerHTML = list.length ? list.map(monitor).join("") :
-      `<div class="empty">No streamers on the wall yet. Add them in streamers.json, then run Scan now.</div>`;
+      (STATUS.updated_at ? `<div class="empty">No streamers on the wall yet. Click Add streamer and put their links in the list.</div>`
+       : `<div class="empty" style="font-size:15px">The bot hasn't run yet, so the wall is empty. Click <a href="${GH}/actions/workflows/watch.yml" target="_blank" rel="noopener" style="color:var(--clip)">Scan now</a>, then Run workflow. Monitors show up here about a minute later.</div>`);
   }
   tickTimecodes();
   renderLog(list);
