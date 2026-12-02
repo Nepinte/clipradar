@@ -1,4 +1,5 @@
 name: Auto clip stream
+run-name: "Clipping ${{ github.event.inputs.name }}"
 
 on:
   workflow_dispatch:

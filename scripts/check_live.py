@@ -15,17 +15,18 @@ OFFLINE_RE = re.compile(r"not currently live|is offline|offline|not live|no live
 
 
 def check(url):
-    cmd = ytdlp_base() + ["--skip-download", "--print", "%(is_live)s\t%(title)s\t%(thumbnail)s", live_url(url)]
+    cmd = ytdlp_base() + ["--skip-download", "--print", "%(is_live)s\t%(title)s\t%(thumbnail)s\t%(id)s", live_url(url)]
     try:
         p = run(cmd, timeout=90)
     except subprocess.TimeoutExpired:
         return {"state": "error", "error": "timed out"}
     lines = [l for l in p.stdout.strip().splitlines() if l.strip()]
     if p.returncode == 0 and lines:
-        parts = (lines[-1].split("\t") + ["", "", ""])[:3]
+        parts = (lines[-1].split("\t") + ["", "", "", ""])[:4]
         if parts[0] == "True":
             return {"state": "live", "title": parts[1] if parts[1] != "NA" else "",
-                    "thumbnail": parts[2] if parts[2] != "NA" else ""}
+                    "thumbnail": parts[2] if parts[2] != "NA" else "",
+                    "video_id": parts[3] if parts[3] != "NA" else ""}
         return {"state": "offline"}
     err = [l for l in (p.stderr or "").strip().splitlines() if l.strip()]
     msg = err[-1] if err else "unknown error"
@@ -62,7 +63,7 @@ def main():
         print(f"{name:20s} {r['state']}  {r.get('title') or r.get('error') or ''}")
 
         e = {"name": name, "url": url, "platform": platform_of(url), "auto_clip": bool(s.get("auto_clip", True))}
-        for k in ("live_since", "ended_at", "title", "thumbnail"):
+        for k in ("live_since", "ended_at", "title", "thumbnail", "video_id"):
             if prev.get(k):
                 e[k] = prev[k]
 
@@ -71,7 +72,7 @@ def main():
             e["error"] = r["error"]
         elif r["state"] == "live":
             e["state"] = "live"
-            e["title"], e["thumbnail"] = r.get("title", ""), r.get("thumbnail", "")
+            e["title"], e["thumbnail"], e["video_id"] = r.get("title", ""), r.get("thumbnail", ""), r.get("video_id", "")
             if prev.get("state") != "live":
                 ended = parse_iso(prev.get("ended_at"))
                 resumed = ended and (datetime.now(timezone.utc) - ended).total_seconds() < RESUME_MINUTES * 60
