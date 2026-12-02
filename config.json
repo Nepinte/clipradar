@@ -56,7 +56,11 @@
     "try_new_hours_percent": 35,
     "post_within_hours": 36,
     "youtube_category_id": "20",
-    "credit_streamer": true
+    "credit_streamer": true,
+    "test_hours_between": [
+      12,
+      22
+    ]
   },
   "videos": {
     "max_age_hours": 72,

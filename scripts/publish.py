@@ -38,7 +38,8 @@ def make_slots(now, tz, best_hours, c, days=2):
         day = (local_now + timedelta(days=d)).date()
         hours = [(h, False) for h in best_hours]
         rnd = random.Random(f"{day}-explore")
-        new = [h for h in range(9, 24) if h not in best_hours]
+        lo, hi = (c.get("test_hours_between") or [min(best_hours), max(best_hours)])[:2]
+        new = [h for h in range(int(lo), int(hi) + 1) if h not in best_hours]
         if new and rnd.random() * 100 < float(c["try_new_hours_percent"]):
             # test a new hour: swap it in for one of the usual hours so the day still has the same number of posts
             if len(hours) >= int(c.get("max_per_day", 5)):
