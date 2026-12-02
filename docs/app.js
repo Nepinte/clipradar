@@ -34,11 +34,11 @@ const IC = {
 const icon = (k, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || ""}</svg>`;
 const empty = (ic, title, text, btn) => `<div class="empty"><span class="ei">${icon(ic)}</span><div><b>${title}</b><p>${text}</p></div>${btn ? `<a class="btn sm" href="${btn[1]}" ${btn[1].startsWith("http") ? 'target="_blank" rel="noopener"' : ""}>${btn[0]}</a>` : ""}</div>`;
 
-const D = { private: null, status: { streamers: {} }, clips: [], jobs: [], insights: null, runs: [], streamers: [], trending: null, note: "" };
+const D = { private: null, status: { streamers: {} }, clips: [], jobs: [], insights: null, runs: [], streamers: [], channels: [], trending: null, note: "" };
 
 /* ---------------- menu ---------------- */
 const PAGES = [
-  ["index.html", "Home"], ["live.html", "Live streams", "live"], ["channels.html", "YouTube channels"],
+  ["index.html", "Home"], ["mychannels.html", "My channels"], ["live.html", "Live streams", "live"], ["channels.html", "Creators"],
   ["trending.html", "US trending", "ok"], ["clips.html", "Clips"], ["results.html", "Results"], ["setup.html", "Setup"],
 ];
 function menu(active) {
@@ -86,7 +86,7 @@ async function gh(path) {
   return r.json();
 }
 function mapClip(c, filesBase) {
-  return { id: c.id, job: c.job, time: c.time, streamer: c.streamer, kind: c.kind || "live", origin: c.origin || (c.kind === "video" ? "channel" : "live"),
+  return { id: c.id, job: c.job, channel: c.channel || "streamers", time: c.time, streamer: c.streamer, kind: c.kind || "live", origin: c.origin || (c.kind === "video" ? "channel" : "live"),
     length: c.length, why: c.why, transcript: c.transcript, score: c.ai?.score ?? c.score, title: c.ai?.title || c.title, category: c.ai?.category,
     post: c.post || {}, metrics: c.metrics || {}, files: filesBase(c) };
 }
@@ -108,8 +108,8 @@ async function loadPublic(withClips) {
     D.runs = [...(a.workflow_runs || []).map(r => [r, "live"]), ...(b.workflow_runs || []).map(r => [r, "video"])]
       .sort((x, y) => y[0].created_at.localeCompare(x[0].created_at));
     D.jobs = D.runs.map(([r, kind]) => {
-      const m = (r.display_title || "").match(/^(?:Video|Clipping)\s+(.*?)(?:\s+\((trending|channel)\))?$/) || [];
-      return { id: "run" + r.id, kind, creator: m[1] || r.display_title, source: kind === "live" ? "live" : (m[2] || "channel"),
+      const m = (r.display_title || "").match(/^(?:Video|Clipping)\s+(.*?)(?:\s+\((trending|channel|search)\))?(?:\s+→\s+(\S+))?$/) || [];
+      return { id: "run" + r.id, kind, creator: m[1] || r.display_title, source: kind === "live" ? "live" : (m[2] || "channel"), channel: m[3] && m[3] !== "auto" ? m[3] : "",
         title: kind === "video" ? (m[2] === "trending" ? "US trending video" : "New upload") : "Live stream",
         status: r.status === "completed" ? (r.conclusion === "success" ? "done" : "failed") : "running", started: r.created_at, url: r.html_url,
         stage: r.status === "completed" ? "done" : (kind === "video" ? "download" : "recording"), steps: {}, log: [], public: true };
@@ -135,8 +135,11 @@ async function loadPublic(withClips) {
   }
 }
 async function loadStreamers() {
-  try { D.streamers = await (await fetch(`https://raw.githubusercontent.com/${REPO}/main/streamers.json?t=${Date.now()}`)).json(); } catch { D.streamers = []; }
+  const raw = f => fetch(`https://raw.githubusercontent.com/${REPO}/main/${f}?t=${Date.now()}`).then(r => r.json());
+  const [st, cfg] = await Promise.all([raw("streamers.json").catch(() => []), raw("config.json").catch(() => ({}))]);
+  D.streamers = st || []; D.channels = (cfg.channels || []).filter(c => c.enabled !== false);
 }
+const chName = id => (D.channels.find(c => c.id === id) || {}).name || id;
 async function load({ clips = false, streamers = false } = {}) {
   const tasks = [];
   if (streamers) tasks.push(loadStreamers());
@@ -216,12 +219,12 @@ function renderJobs(el, filter = () => true, limit = 10, emptyHtml = "") {
       return `<div class="st ${cls}"><span class="dot">${cls === "done" ? "✓" : ""}</span>${esc(lab)}</div>`;
     }).join("");
     const last = (j.log || []).slice(-1)[0];
-    const tag = j.source === "trending" ? "🔥 US trending" : j.kind === "live" ? "● LIVE" : "▶ New upload";
+    const tag = j.source === "trending" ? "🔥 US trending" : j.source === "search" ? "🔎 Search" : j.kind === "live" ? "● LIVE" : "▶ New upload";
     const doing = last ? last[1] : j.status === "running" ? "Working… open it to watch the live log" : j.status === "failed" ? "Stopped with an error, open it to see why" : "Finished";
     return `<article class="job ${j.status === "running" ? "running" : ""}">
       <div class="th">${j.thumb ? `<img src="${esc(j.thumb)}" alt="" loading="lazy">` : `<div class="ph"><span class="av">${esc((j.creator || "?")[0].toUpperCase())}</span></div>`}<span class="tag">${tag}</span></div>
       <div><h3>${esc(j.title || j.creator)}</h3>
-        <div class="sub">${esc(j.creator)}${j.views ? " · " + Number(j.views).toLocaleString() + " views" : ""} · started ${ago(j.started)}${j.url ? ` · <a href="${esc(j.url)}" target="_blank" rel="noopener">open</a>` : ""}</div>
+        <div class="sub">${esc(j.creator)}${j.views ? " · " + Number(j.views).toLocaleString() + " views" : ""}${j.channel ? " · for <b style='color:var(--ink2)'>" + esc(j.channel_name || chName(j.channel)) + "</b>" : ""} · started ${ago(j.started)}${j.url ? ` · <a href="${esc(j.url)}" target="_blank" rel="noopener">open</a>` : ""}</div>
         <div class="steps">${cells}</div>
         <div class="doing">${j.status === "running" ? "<b>Now:</b> " : ""}${esc(doing)}</div>
         ${j.public ? "" : `<div class="cnt"><span><b>${j.checked || 0}</b> moments checked</span><span><b>${j.clips || 0}</b> clips made</span><span><b>${j.rejected || 0}</b> skipped as boring</span></div>
@@ -248,11 +251,12 @@ function renderClips(el, list, fmt = "vertical", emptyHtml = "") {
   if (!list.length) { el.innerHTML = emptyHtml || empty("clip", "No clips yet", "Clips show up here as soon as the bot makes them."); return; }
   el.innerHTML = `<div class="clips ${fmt === "wide" ? "wide" : ""}">${list.map(c => {
     const src = c.files[fmt] || c.files.wide, dl = src.startsWith("api/") ? src + "?dl=1" : src;
-    const from = c.origin === "trending" ? "🔥 US trending" : c.kind === "video" ? "▶ YouTube upload" : "● Live stream";
+    const from = c.origin === "trending" ? "🔥 US trending" : c.origin === "search" ? "🔎 Found by search" : c.kind === "video" ? "▶ YouTube upload" : "● Live stream";
     return `<figure class="clip"><video controls preload="metadata" playsinline src="${esc(src)}#t=0.5"></video>
       <figcaption class="cap"><div class="row"><span class="who">${esc(c.streamer)}</span>${c.score != null ? `<span class="score" title="Claude's score">${esc(c.score)}${c.category ? "/10" : ""}</span>` : ""}</div>
       ${c.title ? `<div class="t">${esc(c.title)}</div>` : ""}
       <div class="why">${from} · ${clockTime(c.time)}${c.category ? " · " + esc(c.category) : ""}</div>
+      ${D.channels.length > 1 ? `<div class="why">→ ${esc(chName(c.channel))}</div>` : ""}
       ${!c.title && c.transcript ? `<q>${esc(c.transcript.slice(0, 80))}</q>` : ""}
       <div class="bot"><div class="pl">${postLine(c)}</div><a class="dl" href="${esc(dl)}">${icon("dl")}Download</a></div></figcaption></figure>`;
   }).join("")}</div>`;
@@ -277,5 +281,5 @@ function chips(el, groups, state, onChange) {
   el.onclick = e => { const b = e.target.closest(".chip"); if (!b) return; state[b.dataset.k] = b.dataset.v; chips(el, groups, state, onChange); onChange(); };
 }
 
-window.CR = { D, REPO, GH, icon, empty, botState, esc, ago, clockTime, fmtH, menu, load, updateMenu, renderMonitors, renderJobs, renderClips, chips, anyRunning, liveList, recordingCount };
+window.CR = { D, REPO, GH, icon, chName, empty, botState, esc, ago, clockTime, fmtH, menu, load, updateMenu, renderMonitors, renderJobs, renderClips, chips, anyRunning, liveList, recordingCount };
 })();

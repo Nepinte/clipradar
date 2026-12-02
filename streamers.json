@@ -1,5 +1,23 @@
 [
-  { "name": "xQc",        "url": "https://www.twitch.tv/xqc",           "auto_clip": true,  "post": true },
-  { "name": "Adin Ross",  "url": "https://kick.com/adinross",           "auto_clip": true,  "post": true },
-  { "name": "IShowSpeed", "url": "https://www.youtube.com/@IShowSpeed", "auto_clip": false, "post": false }
+  {
+    "name": "xQc",
+    "url": "https://www.twitch.tv/xqc",
+    "auto_clip": true,
+    "post": true,
+    "channel": "streamers"
+  },
+  {
+    "name": "Adin Ross",
+    "url": "https://kick.com/adinross",
+    "auto_clip": true,
+    "post": true,
+    "channel": "streamers"
+  },
+  {
+    "name": "IShowSpeed",
+    "url": "https://www.youtube.com/@IShowSpeed",
+    "auto_clip": false,
+    "post": false,
+    "channel": "streamers"
+  }
 ]

@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 import ai
+import channels
 import store
 
 from common import (ROOT, dashboard_url, email_card, live_url, load_json, platform_of, repo, run, send_email,
@@ -367,11 +368,11 @@ def main():
     minutes = min(minutes, 330)  # GitHub job limit is 6 h
     chunk_s = int(cfg["chunk_minutes"] * 60)
     s_cfg = streamer_settings(args.name)
-    will_post = bool(post_cfg.get("enabled", True) and s_cfg.get("post", True)
-                     and os.environ.get("UPLOADPOST_API_KEY", "").strip() and store.enabled())
+    ch = channels.for_streamer(s_cfg)
+    will_post = bool(post_cfg.get("enabled", True) and s_cfg.get("post", True) and channels.can_post(ch))
 
     insights = store.get_json("state/insights.json", {}) if store.enabled() else {}
-    insights_summary = (insights or {}).get("summary", "")
+    insights_summary = (((insights or {}).get("channels") or {}).get(ch["id"]) or {}).get("summary", "")
     status = (store.get_json("state/status.json", {}) if store.enabled() else load_json(ROOT / "docs" / "status.json", {})) or {}
     stream_title = (status.get("streamers", {}).get(slug(args.name)) or {}).get("title", "")
 
@@ -384,7 +385,7 @@ def main():
         f" · auto-post: {'on' if will_post else 'off'}")
 
     job = store.Job("live", args.name, stream_title or f"{args.name} live", live_url(args.url), "live",
-                    platform=platform_of(args.url), minutes=minutes)
+                    platform=platform_of(args.url), minutes=minutes, channel=ch["id"], channel_name=ch.get("name"))
     job.note(f"{args.name} went live on {platform_of(args.url).title()}")
     chat = None
     if platform_of(args.url) == "twitch" and twitch_channel(args.url):
@@ -426,11 +427,12 @@ def main():
                     "length": int(en - st), "score": round(float(score[p]), 1), "why": reason,
                     "transcript": " ".join(w for _, _, w in words)[:600],
                     "chat_sample": chat.sample(wall_start + st, wall_start + en) if chat else [],
+                    "origin": "live", "kind": "live", "channel": ch["id"], "channel_name": ch.get("name"), "channel_about": ch.get("about"),
                 }
                 meta["ai"] = ai.judge(meta, ai_cfg["model"], insights_summary)
                 meta["job"] = job.id
                 job.update(checked=job.data["checked"] + 1)
-                if ai.enabled() and meta["ai"]["by"] != "fallback" and meta["ai"]["score"] < float(ai_cfg["min_score"]):
+                if ai.enabled() and meta["ai"]["by"] != "fallback" and meta["ai"]["score"] < float(ch.get("min_score", ai_cfg["min_score"])):
                     stats["rejected"] += 1
                     log(f"  skip ({meta['ai']['score']}/10 {meta['ai']['category']}): {meta['ai']['reason']}")
                     job.update(rejected=stats["rejected"])

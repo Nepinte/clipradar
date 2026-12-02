@@ -76,6 +76,186 @@
       "rank_by": "views",
       "max_per_day": 8,
       "min_views_per_hour": 0
+    },
+    "search": {
+      "every_hours": 6,
+      "topics_per_run": 1,
+      "published_within_hours": 72,
+      "region": "US",
+      "language": "en",
+      "min_views": 50000
     }
-  }
+  },
+  "channels": [
+    {
+      "id": "streamers",
+      "name": "Streamer Clips",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "auto",
+      "pick": "hype",
+      "about": "Funny, crazy and hype moments from live streamers and their videos. Fast, loud, meme-able.",
+      "sources": {
+        "live": true,
+        "creators": true,
+        "trending": false,
+        "search": []
+      },
+      "max_per_day": 3,
+      "min_score": 6.5,
+      "hashtags": [
+        "streamer",
+        "clips"
+      ]
+    },
+    {
+      "id": "trending",
+      "name": "US Trending",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "manual",
+      "pick": "auto",
+      "about": "The most interesting moment from whatever is trending in the USA right now. Broad audience, curiosity-driven titles.",
+      "sources": {
+        "live": false,
+        "creators": false,
+        "trending": true,
+        "search": []
+      },
+      "max_per_day": 3,
+      "min_score": 6.5,
+      "hashtags": [
+        "trending",
+        "viral"
+      ]
+    },
+    {
+      "id": "inspiring",
+      "name": "Daily Inspiration",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "auto",
+      "pick": "talk",
+      "about": "Motivation, discipline and mindset. Pick moments with one clear, powerful message or story that stands on its own. Calm talking is fine if the words hit hard.",
+      "sources": {
+        "live": false,
+        "creators": true,
+        "trending": false,
+        "search": [
+          "motivational speech",
+          "discipline mindset",
+          "never give up story",
+          "self improvement advice"
+        ]
+      },
+      "max_per_day": 3,
+      "min_score": 7,
+      "hashtags": [
+        "motivation",
+        "mindset",
+        "discipline"
+      ]
+    },
+    {
+      "id": "wealth",
+      "name": "Wealth Mindset",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "auto",
+      "pick": "talk",
+      "about": "Money, business, investing and success advice. Pick concrete, quotable advice or a surprising money story that stands on its own.",
+      "sources": {
+        "live": false,
+        "creators": true,
+        "trending": false,
+        "search": [
+          "how to get rich advice",
+          "business advice entrepreneur",
+          "investing tips millionaire",
+          "money mindset"
+        ]
+      },
+      "max_per_day": 3,
+      "min_score": 7,
+      "hashtags": [
+        "money",
+        "business",
+        "entrepreneur"
+      ]
+    },
+    {
+      "id": "podcasts",
+      "name": "Podcast Clips",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "auto",
+      "pick": "talk",
+      "about": "The best moments from big podcasts: funny stories, hot takes, shocking facts, great comebacks. Must make sense without the rest of the episode.",
+      "sources": {
+        "live": false,
+        "creators": true,
+        "trending": false,
+        "search": [
+          "podcast full episode",
+          "podcast interview"
+        ]
+      },
+      "max_per_day": 3,
+      "min_score": 7,
+      "hashtags": [
+        "podcast",
+        "podcastclips"
+      ]
+    },
+    {
+      "id": "comedy",
+      "name": "Comedy Clips",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "auto",
+      "pick": "auto",
+      "about": "Funny moments: comedians, skits, roasts, pranks and reactions. Must actually be funny within the clip.",
+      "sources": {
+        "live": false,
+        "creators": true,
+        "trending": false,
+        "search": [
+          "stand up comedy",
+          "funny roast",
+          "comedy sketch"
+        ]
+      },
+      "max_per_day": 3,
+      "min_score": 7,
+      "hashtags": [
+        "funny",
+        "comedy"
+      ]
+    },
+    {
+      "id": "sports_gaming",
+      "name": "Sports & Gaming",
+      "enabled": true,
+      "uploadpost_user": "",
+      "approve": "auto",
+      "pick": "hype",
+      "about": "Insane plays, clutch moments, big reactions and highlights from sports and gaming.",
+      "sources": {
+        "live": false,
+        "creators": true,
+        "trending": false,
+        "search": [
+          "insane gaming moments",
+          "sports highlights reaction"
+        ]
+      },
+      "max_per_day": 3,
+      "min_score": 6.5,
+      "hashtags": [
+        "gaming",
+        "sports",
+        "highlights"
+      ]
+    }
+  ]
 }

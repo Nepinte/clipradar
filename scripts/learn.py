@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import channels
 import store
 from common import ROOT, load_json, parse_iso
 
@@ -37,6 +38,62 @@ def fetch_metrics(clip, key):
 
 def smoothed(groups, prior, k=3):
     return {g: (sum(v) + prior * k) / (len(v) + k) for g, v in groups.items()}
+
+
+def value(x):
+    """How good a post was: views, nudged by how much of the Short people watched (when YouTube reports it)."""
+    m = x["metrics"]
+    v = float(m.get("views") or 0)
+    pct = m.get("avg_view_pct")
+    try:
+        pct = float(pct)
+    except (TypeError, ValueError):
+        return v
+    return v * (0.6 + 0.8 * min(pct, 100) / 100)
+
+
+def analyse(done, tz, default_hours, now):
+    by_hour, by_cat, by_streamer, by_day = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
+    for x in done:
+        t = parse_iso(x["post"]["scheduled_for"]).astimezone(tz)
+        v = value(x)
+        by_hour[t.hour].append(v)
+        by_day[t.strftime("%a")].append(v)
+        by_cat[x["ai"].get("category", "hype")].append(v)
+        by_streamer[x["streamer"]].append(v)
+    total = sum(int(x["metrics"]["views"]) for x in done)
+    avg = sum(value(x) for x in done) / len(done) if done else 0
+    hour_s = smoothed(by_hour, avg)
+    ranked = [h for h, _ in sorted(hour_s.items(), key=lambda kv: -kv[1]) if len(by_hour[h]) >= 2]
+    best_hours = sorted((ranked[:4] + [h for h in default_hours if h not in ranked])[:4])
+    day_s = smoothed(by_day, avg)
+    best_days = [d for d, _ in sorted(day_s.items(), key=lambda kv: -kv[1]) if len(by_day[d]) >= 2][:3]
+    clamp = lambda w: round(max(0.6, min(1.6, w)), 2)
+    cat_w = {g: clamp(v / avg) for g, v in smoothed(by_cat, avg).items()} if avg else {}
+    str_w = {g: clamp(v / avg) for g, v in smoothed(by_streamer, avg).items()} if avg else {}
+    top = sorted(done, key=lambda x: -x["metrics"]["views"])
+    winners = [f'"{x["ai"]["title"]}" ({x["metrics"]["views"]} views, {x["ai"].get("category")})' for x in top[:6]]
+    losers = [f'"{x["ai"]["title"]}" ({x["metrics"]["views"]} views)' for x in top[-3:]] if len(top) > 8 else []
+    best_cats = sorted(cat_w, key=lambda g: -cat_w[g])
+    watch = [float(x["metrics"]["avg_view_pct"]) for x in done if isinstance(x["metrics"].get("avg_view_pct"), (int, float))]
+    summary = "" if not done else (
+        f"{len(done)} Shorts posted, average {sum(int(x['metrics']['views']) for x in done) / len(done):.0f} views"
+        + (f", people watch {sum(watch) / len(watch):.0f}% of each Short on average" if watch else "") + ". "
+        f"Best kinds of clips: {', '.join(best_cats[:3])}. Best days: {', '.join(best_days) or 'not enough data'}. "
+        f"Top titles: {'; '.join(winners)}." + (f" Weakest titles: {'; '.join(losers)}." if losers else ""))
+    return {
+        "updated_at": now.isoformat(timespec="seconds"), "timezone": str(tz), "posts_measured": len(done),
+        "total_views": total, "avg_views": round(total / len(done)) if done else 0, "best_hours": best_hours,
+        "best_days": best_days, "avg_watch_pct": round(sum(watch) / len(watch)) if watch else None, "learned": bool(ranked),
+        "hours": {str(h): {"avg": round(sum(v) / len(v)), "n": len(v)} for h, v in sorted(by_hour.items())},
+        "weekdays": {d: {"avg": round(sum(v) / len(v)), "n": len(v)} for d, v in by_day.items()},
+        "categories": {g: {"avg": round(sum(v) / len(v)), "n": len(v), "weight": cat_w.get(g, 1)} for g, v in by_cat.items()},
+        "streamers": {g: {"avg": round(sum(v) / len(v)), "n": len(v), "weight": str_w.get(g, 1)} for g, v in by_streamer.items()},
+        "category_weight": cat_w, "streamer_weight": str_w,
+        "top": [{"title": x["ai"]["title"], "views": x["metrics"]["views"], "url": x["post"].get("url"),
+                 "streamer": x["streamer"], "category": x["ai"].get("category")} for x in top[:8]],
+        "summary": summary,
+    }
 
 
 def main():
@@ -75,52 +132,22 @@ def main():
         store.save_clip(x)
         print(f"{x['metrics'].get('views', '?'):>7} views · {x['ai']['title']}")
 
-    # 2) learn
+    # 2) learn: overall and for each of your channels
     done = [x for x in clips if (x.get("metrics") or {}).get("views") is not None
             and parse_iso(x["post"].get("scheduled_for"))
             and now - parse_iso(x["post"]["scheduled_for"]) > timedelta(hours=20)]
-    by_hour, by_cat, by_streamer, by_day = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
-    for x in done:
-        t = parse_iso(x["post"]["scheduled_for"]).astimezone(tz)
-        v = x["metrics"]["views"]
-        by_hour[t.hour].append(v)
-        by_day[t.strftime("%a")].append(v)
-        by_cat[x["ai"].get("category", "hype")].append(v)
-        by_streamer[x["streamer"]].append(v)
-    total = sum(x["metrics"]["views"] for x in done)
-    avg = total / len(done) if done else 0
-
-    hour_s = smoothed(by_hour, avg)
-    ranked_hours = [h for h, _ in sorted(hour_s.items(), key=lambda kv: -kv[1]) if len(by_hour[h]) >= 2]
-    best_hours = sorted((ranked_hours[:4] + [h for h in default_hours if h not in ranked_hours])[:4])
-    clamp = lambda w: round(max(0.6, min(1.6, w)), 2)
-    cat_w = {g: clamp(v / avg) for g, v in smoothed(by_cat, avg).items()} if avg else {}
-    str_w = {g: clamp(v / avg) for g, v in smoothed(by_streamer, avg).items()} if avg else {}
-
-    top = sorted(done, key=lambda x: -x["metrics"]["views"])
-    winners = [f'"{x["ai"]["title"]}" ({x["metrics"]["views"]} views, {x["ai"].get("category")})' for x in top[:6]]
-    losers = [f'"{x["ai"]["title"]}" ({x["metrics"]["views"]} views)' for x in top[-3:]] if len(top) > 8 else []
-    best_cats = sorted(cat_w, key=lambda g: -cat_w[g])
-    summary = "" if not done else (
-        f"{len(done)} Shorts posted, average {avg:.0f} views. "
-        f"Best kinds of clips: {', '.join(best_cats[:3])}. "
-        f"Top titles: {'; '.join(winners)}."
-        + (f" Weakest titles: {'; '.join(losers)}." if losers else ""))
-
-    insights = {
-        "updated_at": now.isoformat(timespec="seconds"), "timezone": str(tz), "posts_measured": len(done),
-        "total_views": total, "avg_views": round(avg), "best_hours": best_hours, "learned": len(ranked_hours) > 0,
-        "hours": {str(h): {"avg": round(sum(v) / len(v)), "n": len(v)} for h, v in sorted(by_hour.items())},
-        "weekdays": {d: {"avg": round(sum(v) / len(v)), "n": len(v)} for d, v in by_day.items()},
-        "categories": {g: {"avg": round(sum(v) / len(v)), "n": len(v), "weight": cat_w.get(g, 1)} for g, v in by_cat.items()},
-        "streamers": {g: {"avg": round(sum(v) / len(v)), "n": len(v), "weight": str_w.get(g, 1)} for g, v in by_streamer.items()},
-        "category_weight": cat_w, "streamer_weight": str_w,
-        "top": [{"title": x["ai"]["title"], "views": x["metrics"]["views"], "url": x["post"].get("url"),
-                 "streamer": x["streamer"], "category": x["ai"].get("category")} for x in top[:8]],
-        "summary": summary,
-    }
+    default_id = (channels.all_channels() or [{"id": "default"}])[0]["id"]
+    per = {}
+    for ch in channels.all_channels():
+        mine = [x for x in done if (x.get("channel") or default_id) == ch["id"]]
+        per[ch["id"]] = {"name": ch.get("name"), **analyse(mine, tz, ch.get("hours") or default_hours, now)}
+    overall = analyse(done, tz, default_hours, now)
+    insights = {**overall, "channels": per}
     store.put_json("state/insights.json", insights)
-    print(f"learned from {len(done)} posts · best hours {best_hours} · avg {avg:.0f} views")
+    for cid, i in per.items():
+        if i["posts_measured"]:
+            print(f"[{i['name']}] {i['posts_measured']} posts · best hours {i['best_hours']} · avg {i['avg_views']} views")
+    print(f"learned from {len(done)} posts overall")
 
 
 if __name__ == "__main__":

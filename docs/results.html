@@ -12,17 +12,19 @@
 </head>
 <body>
 <main>
-<div class="hero" style="--c:var(--vio)"><span class="ic" data-ic="chart"></span><div><h1>Results</h1><p>How your Shorts are doing. The bot uses this to pick posting times and the kinds of clips to post.</p></div></div>
-<div id="out" style="margin-top:22px"></div>
+<div class="hero" style="--c:var(--vio)"><span class="ic" data-ic="chart"></span><div><h1>Results</h1><p>How your Shorts are doing. Each channel learns its own best posting times and the kinds of clips its viewers like.</p></div></div>
+<div class="filters" id="tabs"></div><div id="out" style="margin-top:8px"></div>
 </main>
 <script src="app.js?v=5"></script>
 <script>
 const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("results.html");
 document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
-const LOADOPTS = { clips: true };
+const LOADOPTS = { clips: true, streamers: true };
+const S = { ch: new URLSearchParams(location.search).get("ch") || "all" };
 function draw(){
-  const I = D.insights;
+  if (D.channels.length > 1) CR.chips(tabs, [["ch", "Channel", [["all","All channels"], ...D.channels.map(c => [c.id, c.name])]]], S, draw);
+  const I = S.ch === "all" ? D.insights : ((D.insights && D.insights.channels) || {})[S.ch];
   if (!I || !I.posts_measured) {
     const best = (I && I.best_hours) || [12,15,18,21];
     out.innerHTML = D.private ? empty("chart", "No results yet", `Until there's data, the bot posts at ${best.map(fmtH).join(", ")} New York time and tests other hours. Results show up about a day after your first Shorts go out.`)
@@ -34,7 +36,7 @@ function draw(){
     return `<div class="hb ${best ? "best" : ""}" title="${fmtH(h)}: ${d ? d.avg.toLocaleString() + " avg views, " + d.n + " posts" : "no posts yet"}"><i style="height:${d ? Math.max(6, d.avg / max * 100) : 2}%"></i><span>${h % 3 === 0 ? fmtH(h) : ""}</span></div>`; }).join("");
   const cats = Object.entries(I.categories || {}).sort((a,b) => b[1].avg - a[1].avg).map(([k,v]) => `<li><b>${esc(k)}</b><span>${v.avg.toLocaleString()} avg · ${v.n} posts</span></li>`).join("");
   const top = (I.top || []).slice(0, 6).map(t => `<li><a href="${esc(t.url || "#")}" target="_blank" rel="noopener">${esc(t.title)}</a><span>${Number(t.views).toLocaleString()} views</span></li>`).join("");
-  out.innerHTML = `<div class="kpis"><div><b>${I.posts_measured}</b>Shorts measured</div><div><b>${Number(I.total_views).toLocaleString()}</b>total views</div><div><b>${Number(I.avg_views).toLocaleString()}</b>average per Short</div><div><b>${I.best_hours.map(fmtH).join(" ")}</b>posting times now</div></div>
+  out.innerHTML = `<div class="kpis"><div><b>${I.posts_measured}</b>Shorts measured</div><div><b>${Number(I.avg_views).toLocaleString()}</b>average views</div><div><b>${I.avg_watch_pct != null ? I.avg_watch_pct + "%" : "–"}</b>of each Short watched</div><div><b>${I.best_hours.map(fmtH).join(" ")}</b>posting times now${(I.best_days || []).length ? "<br>best days: " + I.best_days.join(", ") : ""}</div></div>
     <div class="grid3 sec"><div class="card"><h3>Views by posting hour</h3><div class="hours">${bars}</div><p class="note">Blue = the hours the bot posts at now. Updated ${ago(I.updated_at)}.</p></div>
     <div class="card"><h3>Best kinds of clips</h3><ul class="kv">${cats || "<li>Not enough data yet</li>"}</ul></div>
     <div class="card"><h3>Top Shorts</h3><ul class="kv">${top || "<li>Not enough data yet</li>"}</ul></div></div>`;

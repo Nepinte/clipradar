@@ -123,3 +123,33 @@ It downloads the video, finds the best parts using YouTube's **most replayed** g
 Limits are in `config.json` → `videos`: up to 4 videos a day from your channels, up to 8 from trending, and 3 clips per video.
 
 **Warning:** reposting other people's uploaded videos is the fastest way to get copyright strikes or have your channel removed for "reused content". Only approve clips from creators who allow it (for example through a clipping program), and favor moments where your title or captions add something.
+
+---
+
+## Multiple channels
+You can post to several YouTube channels, each with its own topic. They're set in `config.json` → `channels`:
+
+| Channel | What it posts | Where clips come from | Posting |
+|---|---|---|---|
+| Streamer Clips | funny and hype streamer moments | your live streamers + their uploads | automatic |
+| US Trending | the best moment of what's trending | US trending (every 3 h) | you approve each |
+| Daily Inspiration | motivation, discipline, mindset | creators you pick + topic searches | automatic |
+| Wealth Mindset | money, business, success advice | creators you pick + topic searches | automatic |
+| Podcast Clips | best podcast moments | creators you pick + topic searches | automatic |
+| Comedy Clips | funny moments, comedians | creators you pick + topic searches | automatic |
+| Sports & Gaming | plays, highlights, reactions | creators you pick + topic searches | automatic |
+
+**Talk mode:** for talking channels (inspiring, wealth, podcasts), the bot writes out the whole video and Claude reads it to find the best self-contained 20–59 second moments, instead of looking for loud moments.
+
+**Connect a channel:**
+1. Make the YouTube channel.
+2. In Upload-Post, create **one profile per channel** (for example `wealth`) and connect that YouTube channel to it. Basic ($24) includes 5 profiles; Professional ($50) includes 25.
+3. Put the profile name in `config.json` → that channel → `"uploadpost_user": "wealth"`, or just tell Claude the names.
+
+A channel without a profile still makes clips. They just wait on the site until it's connected.
+
+**Send a creator to a channel:** in `streamers.json`, add `"channel": "wealth"` (or `inspiring`, `podcasts`, ...) to their line, with `"videos": true` for YouTube creators.
+
+**Change a channel:** edit its `about` (what Claude looks for), `sources.search` (search topics), `max_per_day`, `min_score` (how picky Claude is) and `approve` (`auto` or `manual`).
+
+Each channel learns separately: its own best hours and days, its best kinds of clips, and which titles work. You can see this on **Results**, where there's a tab for each channel.

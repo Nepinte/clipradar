@@ -11,6 +11,7 @@ import sys
 import requests
 from datetime import datetime, timedelta, timezone
 
+import channels
 import store
 from common import ROOT, load_json, now_iso, parse_iso, platform_of, repo, run, save_json, ytdlp_base
 
@@ -67,7 +68,7 @@ def trending_us(c, seen, now):
             rec["views_per_hour"] = round(vph)
             if vph >= float(t["min_views_per_hour"]):
                 rank = views if t.get("rank_by") == "views" else vph
-                out.append((rank, vid, {"name": v["snippet"]["channelTitle"]}, "trending"))
+                out.append((rank, vid, {"name": v["snippet"]["channelTitle"]}, "trending", channels.for_trending()["id"]))
     return out
 
 
@@ -97,6 +98,59 @@ def video_info(vid):
     t, v, ts, d, live = (p.stdout.strip().splitlines()[-1].split("\t") + [""] * 5)[:5]
     num = lambda x: float(x) if x not in ("", "NA", "None") else None
     return {"title": t, "views": num(v) or 0, "timestamp": num(ts), "duration": num(d), "live_status": live}
+
+
+def search_topics(c, state, seen, now):
+    """For channels with search topics (inspiring, wealth, podcasts...): find popular new videos on those topics.
+    Each channel searches every few hours, one topic per run, rotating through its topics."""
+    key, sc = os.environ.get("YOUTUBE_API_KEY", "").strip(), c.get("search", {})
+    if not key:
+        return []
+    every = float(sc.get("every_hours", 6))
+    runs = state.setdefault("search_runs", {})
+    out, taken = [], set()
+    after = (now - timedelta(hours=float(sc.get("published_within_hours", 72)))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for ch in channels.all_channels():
+        topics = ch.get("sources", {}).get("search") or []
+        if not topics:
+            continue
+        last = parse_iso((runs.get(ch["id"]) or {}).get("at"))
+        if last and now - last < timedelta(hours=every - 0.25):
+            continue
+        i = int((runs.get(ch["id"]) or {}).get("next", 0)) % len(topics)
+        topic = topics[i]
+        runs[ch["id"]] = {"at": now_iso(), "next": i + 1, "topic": topic}
+        r = requests.get("https://www.googleapis.com/youtube/v3/search", timeout=30, params={
+            "part": "snippet", "q": topic, "type": "video", "order": "viewCount", "publishedAfter": after,
+            "regionCode": sc.get("region", "US"), "relevanceLanguage": sc.get("language", "en"),
+            "videoDuration": "medium" if ch.get("pick") != "talk" else "long", "maxResults": 15, "key": key})
+        if r.status_code != 200:
+            print(f"  search '{topic}' failed: HTTP {r.status_code}")
+            continue
+        ids = [it["id"]["videoId"] for it in r.json().get("items", []) if it.get("id", {}).get("videoId")]
+        ids = [v for v in ids if v not in taken and not (v in seen and seen[v].get("status") in ("clipped", "skipped"))]
+        if not ids:
+            continue
+        st = requests.get("https://www.googleapis.com/youtube/v3/videos", timeout=30, params={
+            "part": "snippet,statistics,contentDetails", "id": ",".join(ids), "key": key}).json().get("items", [])
+        best = None
+        for v in st:
+            if v.get("id") not in ids:
+                continue
+            views = int(float(v.get("statistics", {}).get("viewCount") or 0))
+            mins = iso_minutes(v.get("contentDetails", {}).get("duration"))
+            if views < float(sc.get("min_views", 50000)) or not (float(c["min_minutes"]) <= mins <= float(c["max_minutes"])):
+                continue
+            if not best or views > best[0]:
+                best = (views, v)
+        if best:
+            views, v = best
+            seen[v["id"]] = {"channel": v["snippet"]["channelTitle"], "first_seen": now_iso(), "source": "search",
+                             "title": v["snippet"]["title"], "views": views, "for": ch["id"], "topic": topic}
+            print(f"search '{topic}' for {ch['name']}: {v['snippet']['title'][:60]} ({views:,} views)")
+            taken.add(v["id"])
+            out.append((views, v["id"], {"name": v["snippet"]["channelTitle"]}, "search", ch["id"]))
+    return out
 
 
 def main():
@@ -135,7 +189,7 @@ def main():
             rec["views_per_hour"] = round(vph)
             print(f"  {vph:>9,.0f} views/h · {age_h:4.1f} h old · {info['title'][:60]}")
             if vph >= float(c["min_views_per_hour"]):
-                candidates.append((vph, vid, ch, "channel"))
+                candidates.append((vph, vid, ch, "channel", (ch.get("channel") or "streamers")))
 
     t = c["trending"]
     last = parse_iso(state.get("last_trending_run"))
@@ -148,21 +202,23 @@ def main():
             state["last_trending_run"] = now_iso()
         trend_today = sum(1 for v in seen.values() if v.get("source") == "trending" and (v.get("clipped_at") or "").startswith(today))
         trend = sorted(trend, key=lambda x: -x[0])[:max(0, min(int(t["per_run"]), int(t["max_per_day"]) - trend_today))]
-        for rank, vid, ch, _ in trend:
+        for rank, vid, ch, *_ in trend:
             print(f"US trending pick: {seen[vid]['title'][:60]} ({seen[vid]['views']:,} views, {ch['name']})")
+
+    found = search_topics(c, state, seen, now)
 
     slots = max(0, int(c["max_clipped_per_day"]) - clipped_today)
     candidates.sort(key=lambda x: -x[0])
-    for vph, vid, ch, source in candidates[:slots] + trend:
+    for vph, vid, ch, source, target in candidates[:slots] + trend + found:
         url = f"https://www.youtube.com/watch?v={vid}"
         if repo():
-            p = run(["gh", "workflow", "run", "clip_video.yml", "-R", repo(), "-f", f"name={ch['name']}", "-f", f"url={url}", "-f", f"source={source}"],
+            p = run(["gh", "workflow", "run", "clip_video.yml", "-R", repo(), "-f", f"name={ch['name']}", "-f", f"url={url}", "-f", f"source={source}", "-f", f"channel={target}"],
                     timeout=60)
             ok = p.returncode == 0
             print(f"start clipping ({vph:,.0f} views/h): {seen[vid]['title'][:60]} -> {'ok' if ok else p.stderr.strip()}")
         else:
             ok = True
-            print(f"(local) would clip {url}")
+            print(f"(local) would clip {url} for channel {target}")
         if ok:
             seen[vid].update(status="clipped", clipped_at=now_iso())
     if not os.environ.get("YOUTUBE_API_KEY", "").strip():

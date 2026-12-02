@@ -33,7 +33,8 @@ function draw(){
     [ran, "Start the bot", "Run the live checker once. After that it runs by itself.", GH + "/actions/workflows/watch.yml", "Start"],
     [!!D.trending?.last_run, "US trending", "Add a free YOUTUBE_API_KEY, then run the video checker once.", GUIDE + "#youtube-videos--us-trending", "How to"],
     [ai, "Claude AI", "Add ANTHROPIC_API_KEY so Claude picks the moments and writes titles.", GUIDE + "#claude-ai", "How to"],
-    [posting, "Post to YouTube Shorts", "Connect your channel in Upload-Post and add its 2 secrets.", GUIDE + "#youtube-posting", "How to"],
+    [posting, "Post to YouTube Shorts", "Add your UPLOADPOST_API_KEY secret.", GUIDE + "#youtube-posting", "How to"],
+    [D.channels.length && D.channels.every(c => c.uploadpost_user) ? true : false, `Connect your channels (${D.channels.filter(c => c.uploadpost_user).length} of ${D.channels.length})`, "Make one Upload-Post profile per YouTube channel, then tell Claude the profile names.", "mychannels.html", "My channels"],
     [D.private, "Private site (Cloudflare)", "Move the site and clips to Cloudflare so the lock is checked on the server.", GUIDE + "#private-website", "How to"],
   ];
   const done = S.filter(x => x[0]).length;

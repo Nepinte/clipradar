@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My channels · ClipRadar</title>
+<script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
+</head>
+<body>
+<main>
+<div class="hero" style="--c:var(--rec)"><span class="ic" data-ic="yt"></span><div><h1>My channels</h1><p>Your YouTube channels. Each one has its own topic, its own sources, its own posting schedule, and learns from its own views.</p></div></div>
+<div class="how"><div><b>1</b>The bot finds clips for each topic</div><span class="arrow">→</span><div><b>2</b>Claude judges them for that channel</div><span class="arrow">→</span><div><b>3</b>Posts at that channel's best times</div></div><div id="out" style="margin-top:26px"></div>
+</main>
+<script src="app.js?v=5"></script>
+<script>
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
+CR.menu("mychannels.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
+const LOADOPTS = { clips: true, streamers: true };
+const COLORS = ["var(--rec)","var(--trend)","var(--live)","var(--warn)","var(--vio)","var(--clip)","#ff6fb5","#7ee0d2"];
+function draw(){
+  if (!D.channels.length) { out.innerHTML = empty("yt", "No channels set up", "Channels live in config.json. Ask Claude to add one."); return; }
+  const ins = (D.insights && D.insights.channels) || {};
+  out.innerHTML = `<div class="sources">${D.channels.map((c, i) => {
+    const mine = D.clips.filter(x => x.channel === c.id), I = ins[c.id] || {};
+    const n = st => mine.filter(x => x.post?.status === st).length;
+    const connected = !!c.uploadpost_user;
+    const creators = D.streamers.filter(s => (s.channel || "streamers") === c.id);
+    const src = [
+      c.sources?.live && creators.some(s => s.live !== false) ? `${creators.filter(s => s.live !== false).length} live streamers` : "",
+      c.sources?.creators && creators.some(s => s.videos) ? `${creators.filter(s => s.videos).length} creators` : "",
+      c.sources?.trending ? "US trending" : "",
+      (c.sources?.search || []).length ? `search: ${(c.sources.search || []).slice(0, 3).join(", ")}${c.sources.search.length > 3 ? "…" : ""}` : "",
+    ].filter(Boolean);
+    return `<div class="src" style="--c:${COLORS[i % COLORS.length]}">
+      <div class="top2"><span class="ic">${icon(c.sources?.trending ? "trend" : c.sources?.live ? "live" : c.pick === "talk" ? "chart" : "yt")}</span><h3 style="white-space:normal">${esc(c.name)}</h3>${connected ? '<span class="pill on">Connected</span>' : '<span class="pill need">Not connected</span>'}</div>
+      <div class="desc" style="margin:14px 0 10px">${esc(c.about)}</div>
+      <div class="desc" style="font-size:14px;color:var(--dim);margin-bottom:8px"><b style="color:var(--ink2)">Clips from:</b> ${src.length ? esc(src.join(" · ")) : "nothing yet. Add creators or search topics."}</div>
+      <div class="desc" style="font-size:14px;color:var(--dim)"><b style="color:var(--ink2)">Posting:</b> up to ${c.max_per_day || 3}/day · ${c.approve === "manual" ? "you approve each clip" : "automatic"} · picks by ${c.pick === "talk" ? "reading what's said" : c.pick === "auto" ? "loud moments or what's said" : "loud and hype moments"}</div>
+      <div class="checks" style="grid-template-columns:repeat(4,1fr);margin:16px 0 0">
+        <div><b>${mine.length}</b>clips</div><div><b>${n("needs_approval") + n("queued")}</b>waiting</div><div><b>${n("scheduled")}</b>scheduled</div><div><b>${I.posts_measured ? Number(I.avg_views).toLocaleString() : n("posted")}</b>${I.posts_measured ? "avg views" : "posted"}</div></div>
+      <div class="foot"><span>${connected ? "Profile: " + esc(c.uploadpost_user) : '<a href="setup.html" style="color:var(--warn)">How to connect</a>'}</span><span><a href="clips.html?ch=${esc(c.id)}" style="text-decoration:none">Clips</a> · <a href="results.html?ch=${esc(c.id)}" style="text-decoration:none">Results</a></span></div>
+    </div>`; }).join("")}</div>`;
+}
+
+async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }
+refresh();
+</script>
+</body>
+</html>

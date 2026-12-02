@@ -16,6 +16,7 @@
 <div class="checks" id="checks" style="margin-top:14px"></div>
 <section class="sec"><div class="sh"><h2>Where clips come from</h2><span>three ways the bot finds things to clip</span></div><div class="sources" id="sources"></div>
 <div class="minis" id="minis"></div></section>
+<section class="sec"><div class="sh"><h2>Your channels</h2><span>where clips get posted</span><a href="mychannels.html">Manage →</a></div><div id="chs"></div></section>
 <section class="sec"><div class="sh"><h2>Working right now</h2><span>updates by itself</span></div><div id="jobs"></div></section><section class="sec"><div class="sh"><h2>Latest clips</h2><a href="clips.html">See all clips →</a></div><div id="clips"></div></section>
 </main>
 <script src="app.js?v=5"></script>
@@ -42,7 +43,7 @@ function draw(){
   banner.innerHTML = `<div class="status ${st.cls === "hot" ? "hot" : ""}" style="--c:${st.color}"><span class="light"></span><div><h2>${esc(head)}</h2><p>${esc(sub)}</p></div>${btn}</div>`;
   checks.innerHTML = [
     [!!D.status.updated_at, "Live streams", "checked every 5 min"],
-    [chans.length > 0, "YouTube channels", "checked every hour"],
+    [chans.length > 0, "Creators + searches", "checked every hour"],
     [!!tr, "US trending", tr ? "last checked " + ago(tr) : "off, needs API key"],
     [D.clips.some(c => ["scheduled","posted"].includes(c.post?.status)), "Posting to Shorts", posted ? posted + " posted" : D.clips.some(c => c.post?.status === "scheduled") ? D.clips.filter(c => c.post?.status === "scheduled").length + " scheduled" : "not set up yet"],
   ].map(([on, t, d]) => `<div class="${on ? "on" : ""}"><b><i></i>${t}</b>${d}</div>`).join("");
@@ -52,13 +53,18 @@ function draw(){
   sources.innerHTML = [
     src("live.html", "var(--rec)", "live", "Live streams", live ? '<span class="pill hot">● Live now</span>' : D.status.updated_at ? '<span class="pill on">On</span>' : '<span class="pill need">Not started</span>',
         live, `live of ${liveCount}`, "When a streamer on your list goes live, the bot records and clips them.", lastOf(j => j.kind === "live"), "Open"),
-    src("channels.html", "var(--clip)", "yt", "YouTube channels", chans.length ? '<span class="pill on">On</span>' : '<span class="pill need">No channels</span>',
+    src("channels.html", "var(--clip)", "yt", "Creators", chans.length ? '<span class="pill on">On</span>' : '<span class="pill need">None yet</span>',
         chans.length, "followed", "Clips new uploads from channels you follow, fastest-growing first.", lastOf(j => j.kind === "video" && j.source !== "trending"), "Open"),
     src("trending.html", "var(--trend)", "trend", "US trending", tr ? '<span class="pill on">On</span>' : '<span class="pill need">Off</span>',
         D.clips.filter(c => c.origin === "trending").length, "clips", "Every 3 hours it clips the most-viewed video trending in the USA.", tr ? "Checked " + ago(tr) : "Needs YouTube API key", "Open"),
   ].join("");
   minis.innerHTML = `<a class="mini" href="clips.html" style="--c:var(--live)"><span class="ic">${icon("clip")}</span><div><b>Clips</b><span>${wait ? wait + " waiting for your OK" : "Watch, download and approve"}</span></div><span class="n">${clipsToday}<small style="font-size:14px;color:var(--dim);font-weight:600"> today</small></span></a>
     <a class="mini" href="results.html" style="--c:var(--vio)"><span class="ic">${icon("chart")}</span><div><b>Results</b><span>${D.insights?.posts_measured ? "Views and best posting times" : "Shows up after your first Shorts"}</span></div><span class="n">${D.insights?.avg_views ? Number(D.insights.avg_views).toLocaleString() : posted}<small style="font-size:14px;color:var(--dim);font-weight:600"> ${D.insights?.avg_views ? "avg views" : "posted"}</small></span></a>`;
+  const COLORS = ["var(--rec)","var(--trend)","var(--live)","var(--warn)","var(--vio)","var(--clip)","#ff6fb5","#7ee0d2"];
+  chs.innerHTML = D.channels.length ? `<div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:0">${D.channels.map((c, i) => {
+    const mine = D.clips.filter(x => x.channel === c.id);
+    return `<a href="mychannels.html" class="${c.uploadpost_user ? "on" : ""}" style="text-decoration:none;border-left:3px solid ${COLORS[i % COLORS.length]}"><b><i></i>${esc(c.name)}</b>${c.uploadpost_user ? "connected" : "not connected"} · ${mine.length} clips</a>`; }).join("")}</div>`
+    : empty("yt", "No channels yet", "Your channels are set in config.json.");
   CR.renderJobs(jobs, () => true, 3, empty("clock", "Nothing running right now", "When the bot finds a live stream, a new upload or a trending video, every step shows up here."));
   CR.renderClips(clips, D.clips.slice(0, 6), "vertical", empty("clip", "No clips yet", "The newest clips will show up here."));
 }

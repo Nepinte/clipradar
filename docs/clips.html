@@ -20,16 +20,17 @@
 const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("clips.html");
 document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
-const S = { from: new URLSearchParams(location.search).get("from") || "all", status: "all", fmt: "vertical" };
-const groups = [
-  ["from", "From", [["all","All"],["live","Live"],["channel","Channels"],["trending","Trending"]]],
+const S = { from: new URLSearchParams(location.search).get("from") || "all", ch: new URLSearchParams(location.search).get("ch") || "all", status: "all", fmt: "vertical" };
+let groups = [
+  ["from", "From", [["all","All"],["live","Live"],["channel","Creators"],["search","Search"],["trending","Trending"]]],
   ["status", "Status", [["all","All"],["needs_approval","Needs OK"],["scheduled","Scheduled"],["posted","Posted"],["saved","Not posted"]]],
   ["fmt", "Shape", [["vertical","Vertical"],["wide","Wide"]]],
 ];
-const LOADOPTS = { clips: true };
+const LOADOPTS = { clips: true, streamers: true };
 function draw(){
-  CR.chips(filters, groups, S, draw);
-  const list = D.clips.filter(c => (S.from === "all" || c.origin === S.from) &&
+  const g = D.channels.length > 1 ? [["ch", "Channel", [["all","All"], ...D.channels.map(c => [c.id, c.name])]], ...groups] : groups;
+  CR.chips(filters, g, S, draw);
+  const list = D.clips.filter(c => (S.ch === "all" || c.channel === S.ch) && (S.from === "all" || c.origin === S.from) &&
     (S.status === "all" || (S.status === "saved" ? !["posted","scheduled","needs_approval"].includes(c.post?.status) : c.post?.status === S.status)));
   CR.renderClips(clips, list, S.fmt, D.clips.length ? empty("clip", "No clips match", "Try a different filter.") : empty("clip", "No clips yet", "Clips show up here as soon as the bot makes them."));
 }

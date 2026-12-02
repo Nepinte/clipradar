@@ -1,5 +1,5 @@
 name: Clip a YouTube video
-run-name: "Video ${{ github.event.inputs.name }} (${{ github.event.inputs.source || 'channel' }})"
+run-name: "Video ${{ github.event.inputs.name }} (${{ github.event.inputs.source || 'channel' }}) → ${{ github.event.inputs.channel || 'auto' }}"
 
 on:
   workflow_dispatch:
@@ -11,9 +11,13 @@ on:
         description: "YouTube video URL"
         required: true
       source:
-        description: "channel or trending"
+        description: "channel, trending or search"
         required: false
         default: "channel"
+      channel:
+        description: "Which of your channels (id from config.json, e.g. inspiring). Empty = automatic"
+        required: false
+        default: ""
 
 permissions:
   contents: write   # fallback: GitHub Release when private storage is not set up
@@ -26,7 +30,7 @@ concurrency:
 jobs:
   clip:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
@@ -66,4 +70,5 @@ jobs:
           IN_NAME: ${{ github.event.inputs.name }}
           IN_URL: ${{ github.event.inputs.url }}
           IN_SOURCE: ${{ github.event.inputs.source }}
-        run: python scripts/clip_video.py --name "$IN_NAME" --url "$IN_URL" --source "${IN_SOURCE:-channel}"
+          IN_CHANNEL: ${{ github.event.inputs.channel }}
+        run: python scripts/clip_video.py --name "$IN_NAME" --url "$IN_URL" --source "${IN_SOURCE:-channel}" --channel "$IN_CHANNEL"

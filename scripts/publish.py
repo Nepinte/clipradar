@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import channels
 import store
 from common import ROOT, load_json, parse_iso
 
@@ -49,7 +50,7 @@ def make_slots(now, tz, best_hours, c, days=2):
     return sorted(slots)
 
 
-def description(clip, c):
+def description(clip, c, ch=None):
     a = clip["ai"]
     parts = [a.get("description", "").strip()]
     if c.get("credit_streamer") and clip.get("source_url"):
@@ -57,19 +58,19 @@ def description(clip, c):
             parts.append(f"🎥 Full video by {clip['streamer']}: {clip['source_url']}")
         else:
             parts.append(f"🎥 {clip['streamer']} live on {clip['platform'].title()}: {clip['source_url']}")
-    tags = " ".join("#" + h for h in a.get("hashtags", []) if h)
+    tags = " ".join("#" + h for h in dict.fromkeys(list(a.get("hashtags", [])) + list((ch or {}).get("hashtags", []))) if h)
     if tags:
         parts.append(tags)
     return "\n\n".join(p for p in parts if p)[:4900]
 
 
-def upload(clip, when, c, key, user):
+def upload(clip, when, c, key, user, ch=None):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "short.mp4"
         store.download(clip["files"]["vertical"], path)
         title = clip["ai"]["title"][:95]
         data = [("user", user), ("platform[]", "youtube"), ("title", title), ("youtube_title", title),
-                ("youtube_description", description(clip, c)), ("privacyStatus", "public"),
+                ("youtube_description", description(clip, c, ch)), ("privacyStatus", "public"),
                 ("categoryId", str(c["youtube_category_id"])), ("selfDeclaredMadeForKids", "false"),
                 ("scheduled_date", when.strftime("%Y-%m-%dT%H:%M:%S")), ("timezone", c["timezone"]),
                 ("async_upload", "true"), ("request_id", clip["id"])]
@@ -86,73 +87,80 @@ def upload(clip, when, c, key, user):
 
 def main():
     key = os.environ.get("UPLOADPOST_API_KEY", "").strip()
-    user = os.environ.get("UPLOADPOST_USER", "").strip()
     c = cfg()
-    if not (store.enabled() and key and user and c["enabled"]):
-        print("Posting is off: needs R2 storage + UPLOADPOST_API_KEY + UPLOADPOST_USER secrets, and posting.enabled.")
+    if not (store.enabled() and key and c["enabled"]):
+        print("Posting is off: needs R2 storage + UPLOADPOST_API_KEY, and posting.enabled.")
         return
     tz = ZoneInfo(c["timezone"])
     now = datetime.now(timezone.utc)
-    clips = store.all_clips(400)
+    clips = store.all_clips(600)
     insights = store.get_json("state/insights.json", {}) or {}
-    best_hours = insights.get("best_hours") or c["default_hours"]
-    cat_w, str_w = insights.get("category_weight", {}), insights.get("streamer_weight", {})
+    default_id = (channels.all_channels() or [{"id": "default"}])[0]["id"]
 
-    taken = [parse_iso(x["post"]["scheduled_for"]) for x in clips
-             if x.get("post", {}).get("status") in ("scheduled", "posted") and x["post"].get("scheduled_for")]
-    taken = [t for t in taken if t]
-    per_day = {}
-    for t in taken:
-        d = t.astimezone(tz).date()
-        per_day[d] = per_day.get(d, 0) + 1
-
-    queue = []
-    for x in clips:
-        if x.get("post", {}).get("status") != "queued" or "vertical" not in x.get("files", {}):
+    for ch in channels.all_channels():
+        user = channels.profile(ch)
+        mine = [x for x in clips if (x.get("channel") or default_id) == ch["id"]]
+        if not user:
+            if any(x.get("post", {}).get("status") == "queued" for x in mine):
+                print(f"[{ch['name']}] has clips waiting but no Upload-Post profile set (config.json -> uploadpost_user).")
             continue
-        start = parse_iso(x["post"].get("approved_at")) or parse_iso(x.get("created_at")) or now
-        age_h = (now - start).total_seconds() / 3600
-        if age_h > float(c["post_within_hours"]):
-            x["post"] = {"status": "expired", "note": "too old to post"}
-            store.save_clip(x)
-            continue
-        rank = x["ai"]["score"] * cat_w.get(x["ai"].get("category"), 1.0) * str_w.get(x["streamer"], 1.0)
-        queue.append((rank, x))
-    queue.sort(key=lambda r: -r[0])
-    print(f"{len(queue)} clip(s) waiting, best hours {best_hours} ({c['timezone']}), {len(taken)} already scheduled/posted")
+        ins = (insights.get("channels") or {}).get(ch["id"]) or {}
+        best_hours = ins.get("best_hours") or ch.get("hours") or c["default_hours"]
+        cat_w, str_w = ins.get("category_weight", {}), ins.get("streamer_weight", {})
+        cc = {**c, "max_per_day": ch.get("max_per_day", c["max_per_day"])}
 
-    gap = timedelta(hours=float(c["min_hours_between_posts"]))
-    slots = make_slots(now, tz, best_hours, c)
-    for rank, clip in queue:
-        pick = None
-        for t, explore in slots:
-            d = t.date()
-            if per_day.get(d, 0) >= int(c["max_per_day"]):
+        taken = [parse_iso(x["post"]["scheduled_for"]) for x in mine
+                 if x.get("post", {}).get("status") in ("scheduled", "posted") and x["post"].get("scheduled_for")]
+        taken = [t for t in taken if t]
+        per_day = {}
+        for t in taken:
+            d = t.astimezone(tz).date()
+            per_day[d] = per_day.get(d, 0) + 1
+
+        queue = []
+        for x in mine:
+            if x.get("post", {}).get("status") != "queued" or "vertical" not in x.get("files", {}):
                 continue
-            if any(abs(t - u) < gap for u in taken):
+            start = parse_iso(x["post"].get("approved_at")) or parse_iso(x.get("created_at")) or now
+            if (now - start).total_seconds() / 3600 > float(c["post_within_hours"]):
+                x["post"] = {"status": "expired", "note": "too old to post"}
+                store.save_clip(x)
                 continue
-            pick = (t, explore)
-            break
-        if not pick:
-            print("No free posting slots left in the next 48 h, the rest stays queued.")
-            break
-        t, explore = pick
-        code, body = upload(clip, t, c, key, user)
-        if code in (200, 201, 202) and body.get("success", True) is not False:
-            clip["post"] = {"status": "scheduled", "scheduled_for": t.astimezone(timezone.utc).isoformat(timespec="seconds"),
-                            "local_time": t.strftime("%a %b %d, %I:%M %p"), "explore_hour": explore,
-                            "request_id": body.get("request_id") or clip["id"], "job_id": body.get("job_id")}
-            taken.append(t)
-            per_day[t.date()] = per_day.get(t.date(), 0) + 1
-            print(f"scheduled {t:%a %H:%M} {'(testing new hour) ' if explore else ''}· {clip['ai']['title']}")
-        else:
-            msg = str(body.get("message") or body.get("error") or body)[:300]
-            print(f"upload failed ({code}): {msg}")
-            if code == 429:
-                print("Upload-Post limit reached (free plan = 10 uploads/month). Clips stay queued.")
+            rank = x["ai"]["score"] * cat_w.get(x["ai"].get("category"), 1.0) * str_w.get(x["streamer"], 1.0)
+            queue.append((rank, x))
+        queue.sort(key=lambda r: -r[0])
+        print(f"[{ch['name']}] {len(queue)} waiting · hours {best_hours} · {len(taken)} scheduled/posted")
+
+        gap = timedelta(hours=float(c["min_hours_between_posts"]))
+        slots = make_slots(now, tz, best_hours, c)
+        for rank, clip in queue:
+            pick = None
+            for t, explore in slots:
+                if per_day.get(t.date(), 0) >= int(cc["max_per_day"]) or any(abs(t - u) < gap for u in taken):
+                    continue
+                pick = (t, explore)
                 break
-            clip["post"] = {"status": "failed", "error": msg, "at": now.isoformat(timespec="seconds")}
-        store.save_clip(clip)
+            if not pick:
+                print(f"[{ch['name']}] no free posting slots in the next 48 h, the rest stays queued.")
+                break
+            t, explore = pick
+            code, body = upload(clip, t, c, key, user, ch)
+            if code in (200, 201, 202) and body.get("success", True) is not False:
+                clip["post"] = {"status": "scheduled", "scheduled_for": t.astimezone(timezone.utc).isoformat(timespec="seconds"),
+                                "local_time": t.strftime("%a %b %d, %I:%M %p"), "explore_hour": explore, "channel": ch["id"],
+                                "request_id": body.get("request_id") or clip["id"], "job_id": body.get("job_id")}
+                taken.append(t)
+                per_day[t.date()] = per_day.get(t.date(), 0) + 1
+                print(f"[{ch['name']}] scheduled {t:%a %H:%M} {'(testing new hour) ' if explore else ''}· {clip['ai']['title']}")
+            else:
+                msg = str(body.get("message") or body.get("error") or body)[:300]
+                print(f"[{ch['name']}] upload failed ({code}): {msg}")
+                if code == 429:
+                    print("Upload-Post limit reached. Clips stay queued.")
+                    store.save_clip(clip)
+                    return
+                clip["post"] = {"status": "failed", "error": msg, "at": now.isoformat(timespec="seconds")}
+            store.save_clip(clip)
 
 
 if __name__ == "__main__":
