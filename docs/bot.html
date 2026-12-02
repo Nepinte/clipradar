@@ -162,7 +162,7 @@ main{padding:22px 24px 60px;max-width:1600px;margin:0 auto}
   <a class="logo" href="./" style="text-decoration:none" title="Home"><span class="eye" aria-hidden="true"></span>ClipRadar</a>
   <div class="state" id="botState">bot <b>booting</b></div>
   <div class="counters" id="counters"></div>
-  <div class="clock" id="clock" aria-label="UTC time">00:00:00</div>
+  <div class="clock" id="clock" aria-label="Local time">--:--</div>
   <nav class="actions">
     <a class="act" href="./">Home</a>
     <a class="act" id="aAdd" target="_blank" rel="noopener">Add streamer</a>
@@ -492,7 +492,7 @@ fmt.addEventListener("click", e => {
 });
 
 /* ---------- clock + loops ---------- */
-setInterval(() => { const d = new Date(); clock.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`; tickTimecodes(); }, 1000);
+setInterval(() => { const d = new Date(); clock.textContent = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"}) + " " + (d.toLocaleTimeString([], {timeZoneName: "short"}).split(" ").pop()); tickTimecodes(); }, 1000);
 getStatus().then(() => { getRuns(); getClips(); }); renderInsights();
 setInterval(getStatus, 60_000);
 setInterval(getRuns, 2 * 60_000);

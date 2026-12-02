@@ -160,7 +160,7 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
       <div class="scr">
         <div class="bars"><div class="t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="m"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="b"></div></div>
         <div class="scan"></div>
-        <div class="osd"><span class="r" id="osdL"><i></i>SCANNING</span><span id="osdR">--:--:-- UTC</span></div>
+        <div class="osd"><span class="r" id="osdL"><i></i>SCANNING</span><span id="osdR">--:--</span></div>
         <div class="msg"><b id="heroMsg">Connecting to the bot…</b><small id="heroSub">&nbsp;</small></div>
       </div>
       <div class="who" id="who"></div>
@@ -249,7 +249,7 @@ const GH = "https://github.com/" + REPO;
 document.getElementById("addLink").href = GH + "/edit/main/streamers.json";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2,"0");
-setInterval(() => { const d = new Date(); osdR.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`; }, 1000);
+setInterval(() => { const d = new Date(); osdR.textContent = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"}) + " " + (d.toLocaleTimeString([], {timeZoneName: "short"}).split(" ").pop()); }, 1000);
 
 const GUIDE = GH + "/blob/main/SETUP.md";
 function setup(ran, priv){
