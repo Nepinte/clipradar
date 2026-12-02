@@ -83,7 +83,7 @@ For each loud or chat-spike moment, Claude reads the transcript and the chat mes
 Once those are in, the **Post to YouTube + learn** workflow runs every hour:
 - **Learn:** it pulls views, likes and comments for every Short already posted.
 - **Pick:** it ranks the new clips by Claude's score, plus what has worked before (kind of clip, streamer).
-- **Schedule:** it posts the best ones at your best hours. Defaults are 12pm, 3pm, 6pm and 9pm New York time, max 3 a day, at least 2 hours apart. About 1 day in 5 it also tests a new hour.
+- **Schedule:** it posts the best ones at your best hours. Defaults are 12pm, 3pm, 6pm, 8pm and 10pm New York time, max 5 a day per channel, at least 2 hours apart. About 1 day in 3 it swaps one hour for a new one to test.
 - **Adjust:** as views come in, it moves posting to the hours and kinds of clips that get the most views.
 
 Change the limits in `config.json` → `posting`. To stop posting a streamer, set `"post": false` for them in `streamers.json`.

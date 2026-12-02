@@ -52,7 +52,8 @@ def value(x):
     return v * (0.6 + 0.8 * min(pct, 100) / 100)
 
 
-def analyse(done, tz, default_hours, now):
+def analyse(done, tz, default_hours, now, slots=None):
+    slots = slots or len(default_hours) or 4
     by_hour, by_cat, by_streamer, by_day = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
     for x in done:
         t = parse_iso(x["post"]["scheduled_for"]).astimezone(tz)
@@ -65,7 +66,7 @@ def analyse(done, tz, default_hours, now):
     avg = sum(value(x) for x in done) / len(done) if done else 0
     hour_s = smoothed(by_hour, avg)
     ranked = [h for h, _ in sorted(hour_s.items(), key=lambda kv: -kv[1]) if len(by_hour[h]) >= 2]
-    best_hours = sorted((ranked[:4] + [h for h in default_hours if h not in ranked])[:4])
+    best_hours = sorted((ranked[:slots] + [h for h in default_hours if h not in ranked])[:slots])
     day_s = smoothed(by_day, avg)
     best_days = [d for d, _ in sorted(day_s.items(), key=lambda kv: -kv[1]) if len(by_day[d]) >= 2][:3]
     clamp = lambda w: round(max(0.6, min(1.6, w)), 2)
@@ -140,7 +141,7 @@ def main():
     per = {}
     for ch in channels.all_channels():
         mine = [x for x in done if (x.get("channel") or default_id) == ch["id"]]
-        per[ch["id"]] = {"name": ch.get("name"), **analyse(mine, tz, ch.get("hours") or default_hours, now)}
+        per[ch["id"]] = {"name": ch.get("name"), **analyse(mine, tz, ch.get("hours") or default_hours, now, int(ch.get("max_per_day", 5)))}
     overall = analyse(done, tz, default_hours, now)
     insights = {**overall, "channels": per}
     store.put_json("state/insights.json", insights)

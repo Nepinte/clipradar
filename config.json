@@ -44,15 +44,16 @@
   "posting": {
     "enabled": true,
     "timezone": "America/New_York",
-    "max_per_day": 3,
+    "max_per_day": 5,
     "min_hours_between_posts": 2,
     "default_hours": [
       12,
       15,
       18,
-      21
+      20,
+      22
     ],
-    "try_new_hours_percent": 20,
+    "try_new_hours_percent": 35,
     "post_within_hours": 36,
     "youtube_category_id": "20",
     "credit_streamer": true
@@ -101,7 +102,7 @@
         "trending": false,
         "search": []
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 6.5,
       "hashtags": [
         "streamer",
@@ -122,7 +123,7 @@
         "trending": true,
         "search": []
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 6.5,
       "hashtags": [
         "trending",
@@ -148,7 +149,7 @@
           "self improvement advice"
         ]
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 7,
       "hashtags": [
         "motivation",
@@ -175,7 +176,7 @@
           "money mindset"
         ]
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 7,
       "hashtags": [
         "money",
@@ -200,7 +201,7 @@
           "podcast interview"
         ]
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 7,
       "hashtags": [
         "podcast",
@@ -225,7 +226,7 @@
           "comedy sketch"
         ]
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 7,
       "hashtags": [
         "funny",
@@ -249,7 +250,7 @@
           "sports highlights reaction"
         ]
       },
-      "max_per_day": 3,
+      "max_per_day": 5,
       "min_score": 6.5,
       "hashtags": [
         "gaming",
