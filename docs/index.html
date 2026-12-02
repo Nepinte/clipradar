@@ -130,8 +130,8 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
 
   <header class="hero">
     <div>
-      <h1>Your streamers go live. Your bot clips them.</h1>
-      <p class="lede">ClipRadar watches the streamers you clip, emails you the moment they go live, records the stream and cuts the best moments into ready-to-post clips.</p>
+      <h1>Streams and trending videos in. Shorts out.</h1>
+      <p class="lede">ClipRadar watches your streamers, your favorite YouTube channels and what's trending in the USA, cuts the best moments into Shorts, writes the titles and posts them for you.</p>
       <div class="ctas">
         <a class="btn rec" href="bot.html"><span class="dot"></span>Open bot screen</a>
         <a class="btn" id="addLink" href="#" target="_blank" rel="noopener">Add a streamer</a>
@@ -156,7 +156,7 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
       <div class="step s1">
         <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#dbe3ec" stroke-width="2.5"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="9"/><path d="M22 22 L35 9"/></svg>
         <div class="n">step 1</div><h3>Watch</h3>
-        <p>Checks your Twitch, Kick and YouTube streamers every 5 minutes.</p>
+        <p>Checks your streamers every 5 minutes, and new YouTube uploads and US trending every hour.</p>
       </div>
       <div class="step s2">
         <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#ffb020" stroke-width="2.5"><rect x="5" y="10" width="34" height="24" rx="3"/><path d="M5 12 L22 25 L39 12"/></svg>
@@ -166,7 +166,7 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
       <div class="step s3">
         <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#ff2e3a" stroke-width="2.5"><rect x="4" y="11" width="26" height="22" rx="3"/><path d="M30 19 L40 13 V31 L30 25"/><circle cx="12" cy="18" r="2.5" fill="#ff2e3a"/></svg>
         <div class="n">step 3</div><h3>Record</h3>
-        <p>Records the stream for up to 4 hours while it's live.</p>
+        <p>Records live streams for up to 4 hours, or downloads the new and trending videos.</p>
       </div>
       <div class="step s4">
         <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#38bdf8" stroke-width="2.5"><circle cx="11" cy="32" r="6"/><circle cx="11" cy="12" r="6"/><path d="M16 15 L40 34 M16 29 L40 10"/></svg>
@@ -183,6 +183,7 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
         <p class="sub">Every second of the stream gets a hype score. The highest scores become clips.</p>
         <ul class="feat">
           <li><b>Loud moments</b><span>Screams, laughing and sudden reactions push the score up.</span></li>
+          <li><b>Most replayed</b><span>On YouTube videos it uses YouTube's own "most replayed" graph, the part viewers rewatch most.</span></li>
           <li><b>Chat going crazy</b><span>On Twitch, a burst of messages or words like KEKW, W, 💀 and "clip it" count too.</span></li>
           <li><b>Ready to post</b><span>Each moment comes as a 9:16 vertical clip for TikTok, Shorts and Reels, plus a normal 16:9 one.</span></li>
           <li><b>Auto captions</b><span>Big word-by-word captions, with the word being spoken in yellow.</span></li>
@@ -235,6 +236,7 @@ function setup(ran, priv){
     [priv, "Make it private", "Move the site and clips to Cloudflare, so only your Google login can open them. Free.", GUIDE + "#private-website", "Open guide"],
     [false, "Turn on Claude AI", "Claude picks the funny moments and writes titles. Add the ANTHROPIC_API_KEY secret.", GUIDE + "#claude-ai", "Open guide"],
     [false, "Connect YouTube", "Connect your channel in Upload-Post and add 2 secrets. The bot then posts Shorts by itself.", GUIDE + "#youtube-posting", "Open guide"],
+    [false, "Turn on US trending", "Add a free YOUTUBE_API_KEY so the bot can find videos trending in the USA.", GUIDE + "#youtube-videos--us-trending", "Open guide"],
   ];
   setupList.innerHTML = steps.map(([done, t, d, url, cta]) => `
     <div class="task ${done ? "done" : ""}"><span class="box">${done ? "✓" : ""}</span>
