@@ -1,0 +1,60 @@
+name: Auto clip stream
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Streamer name"
+        required: true
+      url:
+        description: "Stream URL (twitch.tv/..., kick.com/..., youtube.com/@...)"
+        required: true
+      minutes:
+        description: "Max minutes to record (leave empty = config.json)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # create the GitHub Release with the clips
+
+concurrency:
+  group: clip-${{ github.event.inputs.url }}
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+
+      - name: Install Python packages
+        run: pip install -q -U -r requirements.txt
+
+      - name: Cache caption model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-models-v1
+
+      - name: Record + clip
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          YTDLP_COOKIES: ${{ secrets.YTDLP_COOKIES }}
+          GH_TOKEN: ${{ github.token }}
+          IN_NAME: ${{ github.event.inputs.name }}
+          IN_URL: ${{ github.event.inputs.url }}
+          IN_MINUTES: ${{ github.event.inputs.minutes }}
+        run: python scripts/clipper.py --name "$IN_NAME" --url "$IN_URL" --minutes "$IN_MINUTES"

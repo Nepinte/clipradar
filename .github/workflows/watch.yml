@@ -1,0 +1,46 @@
+name: Watch streamers
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 minutes (GitHub can run it a few minutes late)
+  workflow_dispatch:
+
+permissions:
+  contents: write   # save docs/status.json
+  actions: write    # start the clipper workflow
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install yt-dlp
+        run: pip install -q -U yt-dlp
+
+      - name: Check who is live
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          YTDLP_COOKIES: ${{ secrets.YTDLP_COOKIES }}
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/check_live.py
+
+      - name: Save status
+        run: |
+          git config user.name "stream-tracker-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/status.json
+          if git diff --cached --quiet; then echo "nothing to save"; exit 0; fi
+          git commit -q -m "status update"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done

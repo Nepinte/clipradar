@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip Radar</title>
+<style>
+  :root{--bg:#0b0b10;--card:#15151d;--line:#25252f;--text:#ececf1;--mute:#8b8b99;--live:#ff3b5c;--acc:#8b5cf6;--ok:#22c55e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+  h1{margin:0;font-size:26px;letter-spacing:-.02em}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--mute);font-size:13px}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:var(--card);border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:10px;
+       text-decoration:none;font-size:13px;font-weight:600}
+  .btn:hover{border-color:var(--acc)}
+  .btn.primary{background:var(--acc);border-color:var(--acc)}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:30px 0 12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative;overflow:hidden}
+  .card.live{border-color:rgba(255,59,92,.55);box-shadow:0 0 0 1px rgba(255,59,92,.2),0 10px 30px -12px rgba(255,59,92,.45)}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .name{font-weight:700;font-size:17px}
+  .plat{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em}
+  .twitch{background:#9146ff22;color:#b794ff}.kick{background:#53fc1822;color:#53fc18}.youtube{background:#ff000022;color:#ff5c5c}.other{background:#ffffff14;color:#ccc}
+  .badge{margin-left:auto;white-space:nowrap;font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;color:var(--mute)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#444}
+  .live .dot{background:var(--live);animation:pulse 1.4s infinite}
+  .live .badge{color:var(--live)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,59,92,.7)}70%{box-shadow:0 0 0 8px rgba(255,59,92,0)}100%{box-shadow:0 0 0 0 rgba(255,59,92,0)}}
+  .title{color:#cfcfda;font-size:13px;margin:10px 0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .meta{color:var(--mute);font-size:12px}
+  .thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-top:10px;background:#000}
+  .card a.cover{position:absolute;inset:0}
+  .err{color:#f5a524;font-size:11px;margin-top:6px}
+  .filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .chip{background:var(--card);border:1px solid var(--line);color:var(--mute);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+  .chip.on{color:var(--text);border-color:var(--acc);background:#8b5cf622}
+  .clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .clips.wide{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+  .clip{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .clip video{width:100%;display:block;background:#000}
+  .clips:not(.wide) video{aspect-ratio:9/16}
+  .clips.wide video{aspect-ratio:16/9}
+  .clip .info{padding:10px 12px}
+  .clip .top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}
+  .score{color:var(--acc)}
+  .clip .t{color:var(--mute);font-size:12px;margin-top:4px;font-style:italic}
+  .clip .dl{display:inline-block;margin-top:8px;font-size:12px;color:var(--text);text-decoration:none;border:1px solid var(--line);padding:4px 10px;border-radius:8px}
+  .empty{grid-column:1/-1;color:var(--mute);background:var(--card);border:1px dashed var(--line);padding:22px;border-radius:14px;text-align:center}
+  footer{margin-top:40px;color:var(--mute);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Clip<span>Radar</span></h1>
+      <div class="sub" id="sub">Loading…</div>
+    </div>
+    <div class="btns">
+      <a class="btn" id="addBtn" target="_blank">+ Add streamer</a>
+      <a class="btn" id="clipBtn" target="_blank">✂ Clip now</a>
+      <a class="btn primary" id="checkBtn" target="_blank">↻ Check now</a>
+    </div>
+  </header>
+
+  <h2>Streamers</h2>
+  <div class="grid" id="streamers"></div>
+
+  <h2>Latest clips</h2>
+  <div class="filters" id="filters"></div>
+  <div class="clips" id="clips"></div>
+
+  <footer>Checks every ~5 min with GitHub Actions · email alerts to your Gmail · clips stored in GitHub Releases</footer>
+</div>
+
+<script>
+// Work out "owner/repo" from the GitHub Pages address (or ?repo=owner/name)
+const qs = new URLSearchParams(location.search);
+let REPO = qs.get("repo");
+if (!REPO && location.hostname.endsWith(".github.io")) {
+  const owner = location.hostname.split(".")[0];
+  const first = location.pathname.split("/").filter(Boolean)[0];
+  REPO = owner + "/" + (first || location.hostname);
+}
+const GH = REPO ? "https://github.com/" + REPO : "#";
+document.getElementById("addBtn").href = GH + "/edit/main/streamers.json";
+document.getElementById("clipBtn").href = GH + "/actions/workflows/clip.yml";
+document.getElementById("checkBtn").href = GH + "/actions/workflows/watch.yml";
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function ago(iso){
+  if(!iso) return "";
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (m < 60) return m + "m";
+  const h = Math.floor(m/60); if (h < 48) return h + "h " + (m%60) + "m";
+  return Math.floor(h/24) + "d";
+}
+function liveLink(s){
+  const u = s.url.replace(/\/$/, "");
+  return s.platform === "youtube" && !/\/(live|watch)/.test(u) ? u + "/live" : u;
+}
+
+async function loadStatus(){
+  const box = document.getElementById("streamers");
+  try{
+    const r = await fetch("status.json?t=" + Date.now());
+    const data = await r.json();
+    const list = Object.values(data.streamers || {}).sort((a,b) => (b.state==="live") - (a.state==="live") || a.name.localeCompare(b.name));
+    const live = list.filter(s => s.state === "live").length;
+    document.getElementById("sub").textContent =
+      `${live} live · ${list.length} tracked` + (data.updated_at ? ` · updated ${ago(data.updated_at)} ago` : " · waiting for first check");
+    document.title = (live ? `(${live}) ` : "") + "Clip Radar";
+    if (!list.length){ box.innerHTML = `<div class="empty">No status yet. Add streamers to <b>streamers.json</b> and run “Check now”.</div>`; return; }
+    box.innerHTML = list.map(s => {
+      const isLive = s.state === "live";
+      return `<div class="card ${isLive ? "live" : ""}">
+        <a class="cover" href="${esc(liveLink(s))}" target="_blank" rel="noopener"></a>
+        <div class="row"><span class="name">${esc(s.name)}</span><span class="plat ${esc(s.platform)}">${esc(s.platform)}</span>
+          <span class="badge"><span class="dot"></span>${isLive ? "LIVE " + ago(s.live_since) : "Offline"}</span></div>
+        ${isLive && s.title ? `<div class="title">${esc(s.title)}</div>` : ""}
+        ${isLive && s.thumbnail ? `<img class="thumb" loading="lazy" src="${esc(s.thumbnail)}" alt="">` : ""}
+        <div class="meta">${isLive ? (s.auto_clip ? "✂ auto-clipping" : "clipping off") : (s.ended_at ? "last live " + ago(s.ended_at) + " ago" : "")}</div>
+        ${s.error ? `<div class="err">⚠ ${esc(s.error).slice(0,120)}</div>` : ""}
+      </div>`;
+    }).join("");
+  }catch(e){
+    box.innerHTML = `<div class="empty">Couldn't load status.json</div>`;
+  }
+}
+
+let ALL = [], FMT = "vertical", WHO = "all";
+async function loadClips(){
+  if (!REPO){ document.getElementById("clips").innerHTML = `<div class="empty">Open this page from GitHub Pages to see clips.</div>`; return; }
+  try{
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`);
+    if (!r.ok) throw new Error(r.status);
+    const rels = await r.json();
+    ALL = [];
+    for (const rel of rels){
+      if (!rel.tag_name.startsWith("clips-")) continue;
+      const m = (rel.body || "").match(/<!-- clips-meta: ([\s\S]*?) -->/);
+      let meta = {}; try { meta = m ? JSON.parse(m[1]) : {}; } catch {}
+      const assets = Object.fromEntries((rel.assets || []).map(a => [a.name, a.browser_download_url]));
+      for (const c of (meta.clips || [])){
+        const files = {};
+        for (const f of c.files || []) if (assets[f]) files[f.includes("_vertical") ? "vertical" : "wide"] = assets[f];
+        if (Object.keys(files).length) ALL.push({...c, streamer: meta.streamer || rel.name, files, release: rel.html_url});
+      }
+    }
+    ALL.sort((a,b) => b.time.localeCompare(a.time));
+    renderClips();
+  }catch(e){
+    document.getElementById("clips").innerHTML = `<div class="empty">Couldn't load clips (GitHub API limit is 60 requests/hour — try again soon).</div>`;
+  }
+}
+function renderClips(){
+  const names = [...new Set(ALL.map(c => c.streamer))];
+  const chips = [["fmt","vertical","9:16 Vertical"],["fmt","wide","16:9 Wide"],["who","all","All streamers"], ...names.map(n => ["who", n, n])];
+  document.getElementById("filters").innerHTML = chips.map(([k,v,l]) =>
+    `<button class="chip ${(k==="fmt"?FMT:WHO)===v ? "on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(l)}</button>`).join("");
+  const box = document.getElementById("clips");
+  box.classList.toggle("wide", FMT === "wide");
+  const list = ALL.filter(c => (WHO==="all" || c.streamer===WHO) && (c.files[FMT] || c.files.wide)).slice(0, 60);
+  if (!list.length){ box.innerHTML = `<div class="empty">No clips yet. They appear here while a stream is being clipped.</div>`; return; }
+  box.innerHTML = list.map(c => {
+    const src = c.files[FMT] || c.files.wide;
+    return `<div class="clip"><video controls preload="none" playsinline src="${esc(src)}#t=0.5"></video>
+      <div class="info"><div class="top"><span>${esc(c.streamer)}</span><span class="score">🔥 ${esc(c.score)}</span></div>
+      <div class="meta">${new Date(c.time).toLocaleString()} · ${esc(c.why)} · ${esc(c.length)}s</div>
+      ${c.transcript ? `<div class="t">“${esc(c.transcript.slice(0,90))}”</div>` : ""}
+      <a class="dl" href="${esc(src)}">⬇ Download</a></div></div>`;
+  }).join("");
+}
+document.getElementById("filters").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  if (b.dataset.k === "fmt") FMT = b.dataset.v; else WHO = b.dataset.v;
+  renderClips();
+});
+
+loadStatus(); loadClips();
+setInterval(loadStatus, 60_000);
+setInterval(loadClips, 5 * 60_000);
+</script>
+</body>
+</html>

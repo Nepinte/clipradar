@@ -1,0 +1,22 @@
+{
+  "email": {
+    "on_live": true,
+    "on_clips_ready": true
+  },
+  "clip": {
+    "max_record_minutes": 240,
+    "chunk_minutes": 10,
+    "max_clips_per_chunk": 3,
+    "seconds_before_peak": 20,
+    "seconds_after_peak": 10,
+    "min_gap_seconds": 60,
+    "sensitivity": 2.5,
+    "chat_weight": 1.2,
+    "chat_hype_words": ["lul", "lmao", "lmfao", "kekw", "omegalul", "pog", "poggers", "w", "wtf", "no way", "clip", "clip it", "💀", "😭", "holy"],
+    "max_height": 720,
+    "make_vertical": true,
+    "vertical_zoom": 1.15,
+    "captions": true,
+    "whisper_model": "base"
+  }
+}
