@@ -7,40 +7,60 @@
 <script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <main>
-<div class="ph1"><div><h1>Your clipping bot</h1><p>What the bot is doing across live streams, YouTube channels and US trending. Click a box to open that section.</p></div></div>
-<div class="tiles" id="tiles"></div>
-<section class="sec"><h2>Working right now <a href="#" id="actLink" hidden></a></h2><div id="jobs"></div></section>
-<section class="sec"><h2>Latest clips <a href="clips.html">All clips →</a></h2><div id="clips"></div></section>
+<div id="banner"></div>
+<div class="checks" id="checks" style="margin-top:14px"></div>
+<section class="sec"><div class="sh"><h2>Where clips come from</h2><span>three ways the bot finds things to clip</span></div><div class="sources" id="sources"></div>
+<div class="minis" id="minis"></div></section>
+<section class="sec"><div class="sh"><h2>Working right now</h2><span>updates by itself</span></div><div id="jobs"></div></section><section class="sec"><div class="sh"><h2>Latest clips</h2><a href="clips.html">See all clips →</a></div><div id="clips"></div></section>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
-const { D, GH, esc, ago, fmtH } = CR;
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("index.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
 const LOADOPTS = { clips: true, streamers: true };
 function draw(){
-  const st = Object.values(D.status.streamers || {}), live = CR.liveList().length;
+  const st = CR.botState(), live = CR.liveList().length, statusList = Object.values(D.status.streamers || {});
+  const liveCount = statusList.length || D.streamers.filter(s => s.live !== false).length;
   const chans = D.streamers.filter(s => s.videos), today = new Date().toDateString();
   const clipsToday = D.clips.filter(c => new Date(c.time).toDateString() === today).length;
   const wait = D.clips.filter(c => c.post?.status === "needs_approval").length;
-  const posted = D.clips.filter(c => ["posted","scheduled"].includes(c.post?.status)).length;
+  const posted = D.clips.filter(c => c.post?.status === "posted").length;
+  const running = D.jobs.filter(j => j.status === "running");
   const tr = D.trending?.last_run;
-  const ins = D.insights;
-  const tile = (href, color, name, big, small, desc, hot) => `<a class="tile ${hot ? "hot" : ""}" href="${href}" style="--c:${color}"><span class="go">→</span><div class="k"><i></i>${name}</div><div class="big">${big}<small>${small}</small></div><div class="d">${desc}</div></a>`;
-  tiles.innerHTML = [
-    tile("live.html", "var(--rec)", "Live streams", live, `live of ${st.length || D.streamers.filter(s => s.live !== false).length}`, "Records streamers when they go live and clips the best moments.", live),
-    tile("channels.html", "var(--clip)", "YouTube channels", chans.length, "followed", "Clips new uploads from channels you follow, fastest-growing first."),
-    tile("trending.html", "var(--trend)", "US trending", tr ? ago(tr).replace(" ago","") : "off", tr ? "since last check" : "", tr ? "Every 3 hours it clips the most-viewed trending video in the USA." : "Add your YouTube API key on the Setup page to turn this on."),
-    tile("clips.html", "var(--live)", "Clips", clipsToday, "today", wait ? `${wait} trending clip${wait > 1 ? "s" : ""} waiting for your OK.` : "Watch, download and approve your clips.", wait),
-    tile("results.html", "#c084fc", "Results", ins?.posts_measured ? Number(ins.avg_views).toLocaleString() : posted, ins?.posts_measured ? "avg views" : "posted", ins?.posts_measured ? "What gets views and when the bot posts." : "Views and best posting times show up after the first Shorts."),
-    tile("setup.html", "var(--dim)", "Setup", D.status.updated_at ? "Running" : "Not started", "", D.status.updated_at ? "Edit your list, keys and settings." : "Finish setup to start the bot."),
+  let head, sub, btn = "";
+  if (st.cls === "off") { head = "Your bot isn't running yet"; sub = "Finish the setup steps and it starts watching, clipping and posting by itself."; btn = '<a class="btn pri" href="setup.html">Finish setup</a>'; }
+  else if (running.length) { head = `Working on ${running.length} ${running.length > 1 ? "things" : "thing"} right now`; sub = running.map(j => j.title || j.creator).slice(0, 2).join(" · "); btn = '<a class="btn" href="#jobs">See progress</a>'; }
+  else if (live) { head = `${live} streamer${live > 1 ? "s are" : " is"} live`; sub = "The bot is recording and clipping."; btn = '<a class="btn" href="live.html">Watch</a>'; }
+  else { head = "All quiet. The bot is watching."; sub = `Nobody on your list is live. Last check ${ago(D.status.updated_at) || "soon"}.`; }
+  if (wait) btn = `<a class="btn pri" href="trending.html">${wait} clip${wait > 1 ? "s" : ""} need your OK</a>`;
+  banner.innerHTML = `<div class="status ${st.cls === "hot" ? "hot" : ""}" style="--c:${st.color}"><span class="light"></span><div><h2>${esc(head)}</h2><p>${esc(sub)}</p></div>${btn}</div>`;
+  checks.innerHTML = [
+    [!!D.status.updated_at, "Live streams", "checked every 5 min"],
+    [chans.length > 0, "YouTube channels", "checked every hour"],
+    [!!tr, "US trending", tr ? "last checked " + ago(tr) : "off, needs API key"],
+    [D.clips.some(c => ["scheduled","posted"].includes(c.post?.status)), "Posting to Shorts", posted ? posted + " posted" : D.clips.some(c => c.post?.status === "scheduled") ? D.clips.filter(c => c.post?.status === "scheduled").length + " scheduled" : "not set up yet"],
+  ].map(([on, t, d]) => `<div class="${on ? "on" : ""}"><b><i></i>${t}</b>${d}</div>`).join("");
+  const src = (href, c, ic, name, pill, num, small, desc, footL, footR) => `<a class="src" href="${href}" style="--c:${c}"><div class="top2"><span class="ic">${icon(ic)}</span><h3>${name}</h3>${pill}</div>
+    <div class="num">${num}<small>${small}</small></div><div class="desc">${desc}</div><div class="foot"><span>${footL}</span><span>${footR} →</span></div></a>`;
+  const lastOf = f => { const j = D.jobs.find(f); return j ? "Last: " + ago(j.started) : "Nothing yet"; };
+  sources.innerHTML = [
+    src("live.html", "var(--rec)", "live", "Live streams", live ? '<span class="pill hot">● Live now</span>' : D.status.updated_at ? '<span class="pill on">On</span>' : '<span class="pill need">Not started</span>',
+        live, `live of ${liveCount}`, "When a streamer on your list goes live, the bot records and clips them.", lastOf(j => j.kind === "live"), "Open"),
+    src("channels.html", "var(--clip)", "yt", "YouTube channels", chans.length ? '<span class="pill on">On</span>' : '<span class="pill need">No channels</span>',
+        chans.length, "followed", "Clips new uploads from channels you follow, fastest-growing first.", lastOf(j => j.kind === "video" && j.source !== "trending"), "Open"),
+    src("trending.html", "var(--trend)", "trend", "US trending", tr ? '<span class="pill on">On</span>' : '<span class="pill need">Off</span>',
+        D.clips.filter(c => c.origin === "trending").length, "clips", "Every 3 hours it clips the most-viewed video trending in the USA.", tr ? "Checked " + ago(tr) : "Needs YouTube API key", "Open"),
   ].join("");
-  CR.renderJobs(jobs, () => true, 3, `Nothing running. When the bot finds a live stream, a new upload or a trending video, you'll see each step here.`);
-  CR.renderClips(clips, D.clips.slice(0, 6), "vertical", `No clips yet. They show up here as soon as the bot makes them.`);
+  minis.innerHTML = `<a class="mini" href="clips.html" style="--c:var(--live)"><span class="ic">${icon("clip")}</span><div><b>Clips</b><span>${wait ? wait + " waiting for your OK" : "Watch, download and approve"}</span></div><span class="n">${clipsToday}<small style="font-size:14px;color:var(--dim);font-weight:600"> today</small></span></a>
+    <a class="mini" href="results.html" style="--c:var(--vio)"><span class="ic">${icon("chart")}</span><div><b>Results</b><span>${D.insights?.posts_measured ? "Views and best posting times" : "Shows up after your first Shorts"}</span></div><span class="n">${D.insights?.avg_views ? Number(D.insights.avg_views).toLocaleString() : posted}<small style="font-size:14px;color:var(--dim);font-weight:600"> ${D.insights?.avg_views ? "avg views" : "posted"}</small></span></a>`;
+  CR.renderJobs(jobs, () => true, 3, empty("clock", "Nothing running right now", "When the bot finds a live stream, a new upload or a trending video, every step shows up here."));
+  CR.renderClips(clips, D.clips.slice(0, 6), "vertical", empty("clip", "No clips yet", "The newest clips will show up here."));
 }
 
 async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }

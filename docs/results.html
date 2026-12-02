@@ -7,24 +7,26 @@
 <script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <main>
-<div class="ph1"><div><h1>Results</h1><p>How your Shorts are doing. The bot uses this to choose posting times and which kinds of clips to post.</p></div></div>
-<div id="out"></div>
+<div class="hero" style="--c:var(--vio)"><span class="ic" data-ic="chart"></span><div><h1>Results</h1><p>How your Shorts are doing. The bot uses this to pick posting times and the kinds of clips to post.</p></div></div>
+<div id="out" style="margin-top:22px"></div>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
-const { D, GH, esc, ago, fmtH } = CR;
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("results.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
 const LOADOPTS = { clips: true };
 function draw(){
   const I = D.insights;
   if (!I || !I.posts_measured) {
     const best = (I && I.best_hours) || [12,15,18,21];
-    out.innerHTML = `<div class="empty">${D.private ? `No Shorts measured yet. Until there's data, the bot posts at ${best.map(fmtH).join(", ")} (New York time) and tests other hours about 1 day in 5. Results show up here about a day after the first Shorts go out.` : `Results show up once YouTube posting is set up. See <a href="setup.html">Setup</a>.`}</div>`;
+    out.innerHTML = D.private ? empty("chart", "No results yet", `Until there's data, the bot posts at ${best.map(fmtH).join(", ")} New York time and tests other hours. Results show up about a day after your first Shorts go out.`)
+      : empty("chart", "Results show up once YouTube posting is on", "Connect your YouTube channel to start posting. Then views and the best posting times appear here.", ["Set it up", "setup.html"]);
     return;
   }
   const hrs = I.hours || {}, max = Math.max(1, ...Object.values(hrs).map(h => h.avg));
@@ -33,7 +35,7 @@ function draw(){
   const cats = Object.entries(I.categories || {}).sort((a,b) => b[1].avg - a[1].avg).map(([k,v]) => `<li><b>${esc(k)}</b><span>${v.avg.toLocaleString()} avg · ${v.n} posts</span></li>`).join("");
   const top = (I.top || []).slice(0, 6).map(t => `<li><a href="${esc(t.url || "#")}" target="_blank" rel="noopener">${esc(t.title)}</a><span>${Number(t.views).toLocaleString()} views</span></li>`).join("");
   out.innerHTML = `<div class="kpis"><div><b>${I.posts_measured}</b>Shorts measured</div><div><b>${Number(I.total_views).toLocaleString()}</b>total views</div><div><b>${Number(I.avg_views).toLocaleString()}</b>average per Short</div><div><b>${I.best_hours.map(fmtH).join(" ")}</b>posting times now</div></div>
-    <div class="grid3 sec"><div class="card"><h3>Views by posting hour</h3><div class="hours">${bars}</div><p class="note">Blue bars are the hours the bot posts at now. Updated ${ago(I.updated_at)}.</p></div>
+    <div class="grid3 sec"><div class="card"><h3>Views by posting hour</h3><div class="hours">${bars}</div><p class="note">Blue = the hours the bot posts at now. Updated ${ago(I.updated_at)}.</p></div>
     <div class="card"><h3>Best kinds of clips</h3><ul class="kv">${cats || "<li>Not enough data yet</li>"}</ul></div>
     <div class="card"><h3>Top Shorts</h3><ul class="kv">${top || "<li>Not enough data yet</li>"}</ul></div></div>`;
 }

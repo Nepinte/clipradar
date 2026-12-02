@@ -7,31 +7,31 @@
 <script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <main>
-<div class="ph1"><div><h1>Clips</h1><p>Every clip the bot made. Watch, download, or approve trending clips for posting.</p></div></div>
-<div class="filters" id="filters"></div>
-<div id="clips"></div>
+<div class="hero" style="--c:var(--live)"><span class="ic" data-ic="clip"></span><div><h1>Clips</h1><p>Every clip the bot made. Watch them, download them, or approve trending ones for posting.</p></div></div>
+<div class="filters" id="filters"></div><div id="clips"></div>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
-const { D, GH, esc, ago, fmtH } = CR;
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("clips.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
 const S = { from: new URLSearchParams(location.search).get("from") || "all", status: "all", fmt: "vertical" };
 const groups = [
-  ["from", "From", [["all","All"],["live","Live streams"],["channel","Channels"],["trending","US trending"]]],
+  ["from", "From", [["all","All"],["live","Live"],["channel","Channels"],["trending","Trending"]]],
   ["status", "Status", [["all","All"],["needs_approval","Needs OK"],["scheduled","Scheduled"],["posted","Posted"],["saved","Not posted"]]],
-  ["fmt", "Size", [["vertical","9:16"],["wide","16:9"]]],
+  ["fmt", "Shape", [["vertical","Vertical"],["wide","Wide"]]],
 ];
 const LOADOPTS = { clips: true };
 function draw(){
   CR.chips(filters, groups, S, draw);
   const list = D.clips.filter(c => (S.from === "all" || c.origin === S.from) &&
     (S.status === "all" || (S.status === "saved" ? !["posted","scheduled","needs_approval"].includes(c.post?.status) : c.post?.status === S.status)));
-  CR.renderClips(clips, list, S.fmt, D.clips.length ? "No clips match these filters." : "No clips yet. They show up here as soon as the bot makes them.");
+  CR.renderClips(clips, list, S.fmt, D.clips.length ? empty("clip", "No clips match", "Try a different filter.") : empty("clip", "No clips yet", "Clips show up here as soon as the bot makes them."));
 }
 
 async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }

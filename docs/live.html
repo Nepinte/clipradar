@@ -7,27 +7,25 @@
 <script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <main>
-<div class="ph1"><div><h1>Live streams</h1><p>When someone on your list goes live, the bot records them and clips the best moments.</p></div>
-<div class="acts"><a class="btn" id="aAdd" target="_blank" rel="noopener">Add streamer</a><a class="btn" id="aCheck" target="_blank" rel="noopener">Check now</a><a class="btn red" id="aRec" target="_blank" rel="noopener">Record a stream</a></div></div>
-<section class="sec"><h2>Streamers</h2><div id="wall"></div></section>
-<section class="sec"><h2>What the bot is doing</h2><div id="jobs"></div></section>
-<section class="sec"><h2>Clips from live streams <a href="clips.html?from=live">All →</a></h2><div id="clips"></div></section>
+<div class="hero" style="--c:var(--rec)"><span class="ic" data-ic="live"></span><div><h1>Live streams</h1><p>When someone on your list goes live, the bot records them and clips the best moments.</p></div><div class="acts"><a class="btn" id="aAdd" target="_blank" rel="noopener" data-ic="plus">Add streamer</a><a class="btn" id="aCheck" target="_blank" rel="noopener" data-ic="refresh">Check now</a><a class="btn red" id="aRec" target="_blank" rel="noopener" data-ic="rec">Record a stream</a></div></div>
+<div class="how"><div><b>1</b>Checks your streamers every 5 min</div><span class="arrow">→</span><div><b>2</b>Records when they go live</div><span class="arrow">→</span><div><b>3</b>Claude picks the best moments</div></div><section class="sec"><div class="sh"><h2>Your streamers</h2></div><div id="wall"></div></section><section class="sec"><div class="sh"><h2>What the bot is doing</h2></div><div id="jobs"></div></section><section class="sec"><div class="sh"><h2>Clips from live streams</h2><a href="clips.html?from=live">See all →</a></div><div id="clips"></div></section>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
-const { D, GH, esc, ago, fmtH } = CR;
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("live.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
 aAdd.href = GH + "/edit/main/streamers.json"; aCheck.href = GH + "/actions/workflows/watch.yml"; aRec.href = GH + "/actions/workflows/clip.yml";
-const LOADOPTS = { clips: true };
+const LOADOPTS = { clips: true, streamers: true };
 function draw(){
   CR.renderMonitors(wall);
-  CR.renderJobs(jobs, j => j.kind === "live", 6, "No live recordings yet. The bot checks your streamers every 5 minutes.");
-  CR.renderClips(clips, D.clips.filter(c => c.origin === "live"), "vertical", "No live clips yet.");
+  CR.renderJobs(jobs, j => j.kind === "live", 6, empty("live", "No recordings yet", "When a streamer goes live, you'll see the recording and clipping here, step by step."));
+  CR.renderClips(clips, D.clips.filter(c => c.origin === "live"), "vertical", empty("clip", "No live clips yet", "Clips from live streams land here."));
 }
 
 async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }

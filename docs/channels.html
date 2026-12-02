@@ -7,31 +7,29 @@
 <script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <main>
-<div class="ph1"><div><h1>YouTube channels</h1><p>Every hour the bot checks the channels you follow for new uploads and clips the ones getting views fastest.</p></div>
-<div class="acts"><a class="btn" id="aAdd" target="_blank" rel="noopener">Add channel</a><a class="btn" id="aCheck" target="_blank" rel="noopener">Check now</a></div></div>
-<section class="sec"><h2>Channels you follow</h2><div id="list"></div></section>
-<section class="sec"><h2>What the bot is doing</h2><div id="jobs"></div></section>
-<section class="sec"><h2>Clips from these channels <a href="clips.html?from=channel">All →</a></h2><div id="clips"></div></section>
+<div class="hero" style="--c:var(--clip)"><span class="ic" data-ic="yt"></span><div><h1>YouTube channels</h1><p>The bot watches channels you follow and clips their new uploads.</p></div><div class="acts"><a class="btn" id="aAdd" target="_blank" rel="noopener" data-ic="plus">Add channel</a><a class="btn" id="aCheck" target="_blank" rel="noopener" data-ic="refresh">Check now</a></div></div>
+<div class="how"><div><b>1</b>Checks for new uploads every hour</div><span class="arrow">→</span><div><b>2</b>Takes the one growing fastest</div><span class="arrow">→</span><div><b>3</b>Clips the most-replayed parts</div></div><section class="sec"><div class="sh"><h2>Channels you follow</h2></div><div id="list"></div></section><section class="sec"><div class="sh"><h2>What the bot is doing</h2></div><div id="jobs"></div></section><section class="sec"><div class="sh"><h2>Clips from these channels</h2><a href="clips.html?from=channel">See all →</a></div><div id="clips"></div></section>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
-const { D, GH, esc, ago, fmtH } = CR;
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("channels.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
 aAdd.href = GH + "/edit/main/streamers.json"; aCheck.href = GH + "/actions/workflows/videos.yml";
 const LOADOPTS = { clips: true, streamers: true };
 function draw(){
   const ch = D.streamers.filter(s => s.videos);
-  list.innerHTML = ch.length ? `<div class="rows">${ch.map(s => `<div class="rowi"><span class="av">${esc(s.name[0] || "?")}</span>
-    <div><b>${esc(s.name)}<span class="pill ${s.post !== false ? "on" : ""}">${s.post !== false ? "auto-post on" : "auto-post off"}</span></b><span>${esc(s.url)}</span></div>
+  list.innerHTML = ch.length ? `<div class="rows">${ch.map(s => `<div class="rowi"><span class="av">${esc((s.name || "?")[0])}</span>
+    <div><b>${esc(s.name)}<span class="tagp ${s.post !== false ? "on" : ""}">${s.post !== false ? "auto-post on" : "auto-post off"}</span></b><span class="d">${esc(s.url)}</span></div>
     <a class="go" href="${esc(s.url)}" target="_blank" rel="noopener">Open</a></div>`).join("")}</div>`
-    : `<div class="empty">You're not following any channels yet. Click <b>Add channel</b> and add a line like<br><code>{ "name": "MrBeast", "url": "https://www.youtube.com/@MrBeast", "live": false, "videos": true, "post": true }</code><br>or send the links to Claude and it will add them.</div>`;
-  CR.renderJobs(jobs, j => j.kind === "video" && j.source !== "trending", 6, "No videos clipped yet. New uploads show up here within an hour.");
-  CR.renderClips(clips, D.clips.filter(c => c.kind === "video" && c.origin !== "trending"), "vertical", "No clips from channels yet.");
+    : empty("yt", "You're not following any channels yet", `Send Claude the YouTube channel links you want clipped, or add a line like <code>{"name":"MrBeast","url":"https://www.youtube.com/@MrBeast","live":false,"videos":true}</code> to your list.`, ["Add channel", GH + "/edit/main/streamers.json"]);
+  CR.renderJobs(jobs, j => j.kind === "video" && j.source !== "trending", 6, empty("yt", "No videos clipped yet", "New uploads from your channels show up here within an hour."));
+  CR.renderClips(clips, D.clips.filter(c => c.kind === "video" && c.origin !== "trending"), "vertical", empty("clip", "No clips from channels yet", "They land here after the bot clips a new upload."));
 }
 
 async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }

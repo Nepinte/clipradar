@@ -7,32 +7,29 @@
 <script>try{var g=JSON.parse(localStorage.getItem("cr_unlock")||"null");if(!g||Date.now()-g.t>2592e6)throw 0}catch(e){location.replace("lock.html?next="+encodeURIComponent(location.pathname.split("/").pop()||"index.html"))}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <main>
-<div class="ph1"><div><h1>US trending</h1><p>Every 3 hours the bot checks what's trending in the USA, takes the most-viewed video and clips it. These clips wait for your OK before they post.</p></div>
-<div class="acts"><a class="btn" id="aCheck" target="_blank" rel="noopener">Check now</a></div></div>
-<div class="note" id="when"></div>
-<section class="sec"><h2>Waiting for your OK</h2><div id="wait"></div></section>
-<section class="sec"><h2>What the bot is doing</h2><div id="jobs"></div></section>
-<section class="sec"><h2>All trending clips <a href="clips.html?from=trending">All →</a></h2><div id="clips"></div></section>
+<div class="hero" style="--c:var(--trend)"><span class="ic" data-ic="trend"></span><div><h1>US trending</h1><p>The bot clips what's trending in the USA right now. You approve each clip before it posts.</p></div><div class="acts"><a class="btn" id="aCheck" target="_blank" rel="noopener" data-ic="refresh">Check now</a></div></div>
+<div class="how"><div><b>1</b>Checks US trending every 3 hours</div><span class="arrow">→</span><div><b>2</b>Clips the most-viewed video</div><span class="arrow">→</span><div><b>3</b>Waits for your OK to post</div></div><div id="when" style="margin-top:16px"></div><section class="sec"><div class="sh"><h2>Waiting for your OK</h2><span>approve to post, skip to drop</span></div><div id="wait"></div></section><section class="sec"><div class="sh"><h2>What the bot is doing</h2></div><div id="jobs"></div></section><section class="sec"><div class="sh"><h2>All trending clips</h2><a href="clips.html?from=trending">See all →</a></div><div id="clips"></div></section>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
-const { D, GH, esc, ago, fmtH } = CR;
+const { D, GH, esc, ago, fmtH, icon, empty } = CR;
 CR.menu("trending.html");
+document.querySelectorAll("[data-ic]").forEach(e => e.innerHTML = icon(e.dataset.ic) + e.innerHTML);
 aCheck.href = GH + "/actions/workflows/videos.yml";
 const LOADOPTS = { clips: true };
 function draw(){
   const tr = D.trending?.last_run;
-  when.innerHTML = tr ? `Last checked ${ago(tr)} · next check in about ${Math.max(0, Math.round((new Date(tr).getTime() + 3*3600e3 - Date.now()) / 60000))} min`
-    : `Trending is off. Add the <b>YOUTUBE_API_KEY</b> secret, see <a href="setup.html" style="color:var(--clip)">Setup</a>.`;
+  when.innerHTML = tr ? `<div class="checks" style="grid-template-columns:repeat(2,1fr);max-width:620px;margin:0"><div class="on"><b><i></i>Last check</b>${ago(tr)}</div><div class="on"><b><i></i>Next check</b>in about ${Math.max(0, Math.round((new Date(tr).getTime() + 3*3600e3 - Date.now()) / 60000))} min</div></div>`
+    : empty("trend", "Trending is off", "Add your free YouTube API key (the secret YOUTUBE_API_KEY) to turn it on.", ["How to turn it on", "setup.html"]);
   const tc = D.clips.filter(c => c.origin === "trending");
-  CR.renderClips(wait, tc.filter(c => c.post?.status === "needs_approval"), "vertical", "Nothing waiting. New trending clips land here for you to approve or skip.");
-  CR.renderJobs(jobs, j => j.source === "trending", 6, "No trending videos clipped yet.");
-  CR.renderClips(clips, tc, "vertical", "No trending clips yet.");
+  CR.renderClips(wait, tc.filter(c => c.post?.status === "needs_approval"), "vertical", empty("check", "Nothing waiting", "New trending clips show up here for you to approve or skip."));
+  CR.renderJobs(jobs, j => j.source === "trending", 6, empty("trend", "No trending videos clipped yet", "Every 3 hours the most-viewed trending video gets clipped and shows up here."));
+  CR.renderClips(clips, tc, "vertical", empty("clip", "No trending clips yet", "All clips from trending videos land here."));
 }
 
 async function refresh(){ await CR.load(LOADOPTS); draw(); clearTimeout(window._t); window._t = setTimeout(refresh, CR.anyRunning() ? 15000 : 60000); }
