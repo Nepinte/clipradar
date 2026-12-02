@@ -58,6 +58,8 @@ def main():
     new = {}
 
     for s in streamers:
+        if s.get("live", True) is False:
+            continue  # video-only channel
         name, url = s["name"], s["url"]
         key = slug(name)
         prev = old.get(key, {})

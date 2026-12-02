@@ -1,0 +1,69 @@
+name: Clip a YouTube video
+run-name: "Video ${{ github.event.inputs.name }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Channel name"
+        required: true
+      url:
+        description: "YouTube video URL"
+        required: true
+      source:
+        description: "channel or trending"
+        required: false
+        default: "channel"
+
+permissions:
+  contents: write   # fallback: GitHub Release when private storage is not set up
+  actions: write    # start the publisher when done
+
+concurrency:
+  group: video-${{ github.event.inputs.url }}
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg + fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+
+      - name: Install Python packages
+        run: pip install -q -U -r requirements.txt
+
+      - name: Cache caption model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-models-v1
+
+      - name: Download + clip
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          YTDLP_COOKIES: ${{ secrets.YTDLP_COOKIES }}
+          GH_TOKEN: ${{ github.token }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          UPLOADPOST_API_KEY: ${{ secrets.UPLOADPOST_API_KEY }}
+          IN_NAME: ${{ github.event.inputs.name }}
+          IN_URL: ${{ github.event.inputs.url }}
+          IN_SOURCE: ${{ github.event.inputs.source }}
+        run: python scripts/clip_video.py --name "$IN_NAME" --url "$IN_URL" --source "${IN_SOURCE:-channel}"

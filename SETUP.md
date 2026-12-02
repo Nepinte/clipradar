@@ -9,6 +9,7 @@ Do the sections in order. Every key or password goes into GitHub here:
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Private storage for clips and status |
 | `ANTHROPIC_API_KEY` | Claude picks the moments and writes titles |
 | `UPLOADPOST_API_KEY`, `UPLOADPOST_USER` | Posting to YouTube Shorts |
+| `YOUTUBE_API_KEY` | Finding videos trending in the USA |
 
 ---
 
@@ -74,3 +75,37 @@ Once those are in, the **Post to YouTube + learn** workflow runs every hour:
 Change the limits in `config.json` → `posting`. To stop posting a streamer, set `"post": false` for them in `streamers.json`.
 
 **Important:** only auto-post streamers who allow clipping, such as people running clipping programs or who gave you permission. Reposting someone's stream without permission can get your channel copyright strikes.
+
+---
+
+## Who to clip (streamers.json)
+Each line is one creator. The options:
+
+```json
+{ "name": "xQc",     "url": "https://www.twitch.tv/xqc",          "auto_clip": true, "post": true },
+{ "name": "MrBeast", "url": "https://www.youtube.com/@MrBeast",   "live": false, "videos": true, "post": true }
+```
+- `auto_clip`: record and clip when they go **live**
+- `videos`: also clip their **new uploaded videos** (YouTube channels only)
+- `live: false`: skip live checks (for channels that only upload videos)
+- `post`: auto-post their clips to your YouTube Shorts
+
+---
+
+## YouTube videos + US trending
+The bot checks every hour:
+- **Channels you follow** (`"videos": true`): their newest uploads. The ones getting views fastest go first.
+- **US trending:** YouTube's official most popular list for the US in Gaming, Comedy and Entertainment. It only picks videos getting at least 20,000 views an hour.
+
+It downloads the video, finds the best parts using YouTube's **most replayed** graph plus loud moments, and Claude picks the best ones and writes the title, description and hashtags.
+
+**To turn on US trending:**
+1. Go to https://console.cloud.google.com, create a project, then **APIs & Services → Library → YouTube Data API v3 → Enable**.
+2. **APIs & Services → Credentials → Create credentials → API key**. Copy it.
+3. Add it as the secret `YOUTUBE_API_KEY`.
+
+**Trending clips wait for your OK.** They come from creators you didn't pick, so they show up on the bot screen with **Approve & post** and **Skip** buttons. Clips from creators in your own list post automatically if they have `"post": true`.
+
+Limits are in `config.json` → `videos`: up to 4 videos a day, of which up to 2 from trending, and 3 clips per video.
+
+**Warning:** reposting other people's uploaded videos is the fastest way to get copyright strikes or have your channel removed for "reused content". Only approve clips from creators who allow it (for example through a clipping program), and favor moments where your title or captions add something.

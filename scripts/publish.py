@@ -53,7 +53,10 @@ def description(clip, c):
     a = clip["ai"]
     parts = [a.get("description", "").strip()]
     if c.get("credit_streamer") and clip.get("source_url"):
-        parts.append(f"🎥 {clip['streamer']} live on {clip['platform'].title()}: {clip['source_url']}")
+        if clip.get("kind") == "video":
+            parts.append(f"🎥 Full video by {clip['streamer']}: {clip['source_url']}")
+        else:
+            parts.append(f"🎥 {clip['streamer']} live on {clip['platform'].title()}: {clip['source_url']}")
     tags = " ".join("#" + h for h in a.get("hashtags", []) if h)
     if tags:
         parts.append(tags)
@@ -107,7 +110,8 @@ def main():
     for x in clips:
         if x.get("post", {}).get("status") != "queued" or "vertical" not in x.get("files", {}):
             continue
-        age_h = (now - (parse_iso(x.get("created_at")) or now)).total_seconds() / 3600
+        start = parse_iso(x["post"].get("approved_at")) or parse_iso(x.get("created_at")) or now
+        age_h = (now - start).total_seconds() / 3600
         if age_h > float(c["post_within_hours"]):
             x["post"] = {"status": "expired", "note": "too old to post"}
             store.save_clip(x)

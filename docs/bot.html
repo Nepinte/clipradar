@@ -110,7 +110,8 @@ main{padding:22px 24px 60px;max-width:1600px;margin:0 auto}
 .k.post{color:#c084fc}
 .clip .ttl{font-weight:700;font-size:16px;line-height:1.15;margin:4px 0 2px}
 .ps{display:block;margin-top:6px;font-family:var(--mono);font-size:11px;color:var(--dim)}
-.ps.sched{color:var(--warn)} .ps.posted{color:var(--live);text-decoration:none} .ps.bad{color:var(--rec)}
+.ps.sched{color:var(--warn)}
+.appr{display:flex;gap:6px;margin-top:6px}.appr button{font-family:var(--cond);font-weight:700;font-size:14px;border-radius:3px;border:1px solid var(--bezel);background:var(--rack);color:var(--ink);padding:4px 10px;cursor:pointer}.appr button.ok{background:var(--live);border-color:var(--live);color:#06210f} .ps.posted{color:var(--live);text-decoration:none} .ps.bad{color:var(--rec)}
 .insights{margin-top:16px}
 #ins{padding:16px 18px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
@@ -230,7 +231,7 @@ async function getClips(){
       const j = await (await fetch("api/state?clips=1")).json();
       INSIGHTS = j.insights;
       CLIPS = (j.clips || []).map(c => ({
-        id: c.id, time: c.time, streamer: c.streamer, length: c.length, why: c.why, transcript: c.transcript,
+        id: c.id, time: c.time, streamer: c.streamer, kind: c.kind, origin: c.origin, length: c.length, why: c.why, transcript: c.transcript,
         score: c.ai?.score, title: c.ai?.title, category: c.ai?.category, reason: c.ai?.reason,
         post: c.post || {}, metrics: c.metrics || {},
         files: Object.fromEntries(Object.entries(c.files || {}).map(([k, v]) => [k, "api/" + v])) }));
@@ -350,6 +351,9 @@ function postLine(c){
   if (p.status === "posted") return `<a class="ps posted" href="${esc(p.url || "#")}" target="_blank" rel="noopener">On YouTube${v != null ? " · " + Number(v).toLocaleString() + " views" : ""}</a>`;
   if (p.status === "scheduled") return `<span class="ps sched">Posts ${esc(p.local_time || new Date(p.scheduled_for).toLocaleString())}</span>`;
   if (p.status === "queued") return `<span class="ps">Waiting for a posting slot</span>`;
+  if (p.status === "needs_approval") return `<span class="ps sched">Trending clip: approve to post</span>
+    <span class="appr"><button class="ok" data-act="approve" data-id="${esc(c.id)}">Approve &amp; post</button><button data-act="skip" data-id="${esc(c.id)}">Skip</button></span>`;
+  if (p.status === "skipped") return `<span class="ps">Skipped</span>`;
   if (p.status === "failed") return `<span class="ps bad" title="${esc(p.error)}">Post failed</span>`;
   if (p.status === "expired") return `<span class="ps">Too old to post</span>`;
   return "";
@@ -363,7 +367,7 @@ function renderReel(){
     return `<figure class="clip" style="margin:0"><video controls preload="metadata" playsinline src="${esc(src)}#t=0.5"></video>
       <figcaption class="cap"><div class="row"><span class="who">${esc(c.streamer)}</span><span class="sc" title="AI score">${esc(c.score)}${c.category ? "/10" : ""}</span></div>
       ${c.title ? `<div class="ttl">${esc(c.title)}</div>` : ""}
-      <div class="why">${hhmm(c.time)} · ${esc(c.category || c.why)}</div>
+      <div class="why">${c.origin === "trending" ? "🔥 US trending · " : c.kind === "video" ? "video · " : ""}${hhmm(c.time)} · ${esc(c.category || c.why)}</div>
       ${!c.title && c.transcript ? `<q>${esc(c.transcript.slice(0,80))}</q>` : ""}
       ${postLine(c)}
       <a class="dl" href="${esc(dl)}">Download</a></figcaption></figure>`;
@@ -396,6 +400,16 @@ function renderInsights(){
     </div>`;
 }
 function fmtH(h){ return ((h % 12) || 12) + (h < 12 ? "am" : "pm"); }
+reel.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  b.disabled = true; b.textContent = "…";
+  try {
+    const r = await fetch("api/clip/" + encodeURIComponent(b.dataset.id), { method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({ action: b.dataset.act }) });
+    if (!r.ok) throw 0;
+    const c = CLIPS.find(x => x.id === b.dataset.id); if (c) c.post = (await r.json()).post;
+    renderReel();
+  } catch { b.textContent = "Failed, try again"; b.disabled = false; }
+});
 fmt.addEventListener("click", e => {
   const b = e.target.closest(".tg"); if (!b) return;
   FMT = b.dataset.f; fmt.querySelectorAll(".tg").forEach(x => x.setAttribute("aria-pressed", x === b));

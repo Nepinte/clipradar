@@ -2,7 +2,7 @@
 
 An auto clipping bot for Twitch, Kick and YouTube streamers.
 
-1. **Watch:** checks your streamers every 5 minutes.
+1. **Watch:** checks your streamers every 5 minutes, and YouTube channels + US trending every hour.
 2. **Alert:** emails your Gmail when one goes live.
 3. **Record:** records the stream (up to 4 h).
 4. **Pick:** scores every second by loud reactions and Twitch chat hype, then **Claude** reads what was said and what chat typed, rates each moment 0–10 and drops the boring ones.

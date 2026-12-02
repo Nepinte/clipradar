@@ -14,7 +14,23 @@
     "min_gap_seconds": 60,
     "sensitivity": 2.5,
     "chat_weight": 1.2,
-    "chat_hype_words": ["lul", "lmao", "lmfao", "kekw", "omegalul", "pog", "poggers", "w", "wtf", "no way", "clip", "clip it", "💀", "😭", "holy"],
+    "chat_hype_words": [
+      "lul",
+      "lmao",
+      "lmfao",
+      "kekw",
+      "omegalul",
+      "pog",
+      "poggers",
+      "w",
+      "wtf",
+      "no way",
+      "clip",
+      "clip it",
+      "💀",
+      "😭",
+      "holy"
+    ],
     "max_height": 720,
     "make_vertical": true,
     "vertical_zoom": 1.15,
@@ -30,10 +46,37 @@
     "timezone": "America/New_York",
     "max_per_day": 3,
     "min_hours_between_posts": 2,
-    "default_hours": [12, 15, 18, 21],
+    "default_hours": [
+      12,
+      15,
+      18,
+      21
+    ],
     "try_new_hours_percent": 20,
     "post_within_hours": 36,
     "youtube_category_id": "20",
     "credit_streamer": true
+  },
+  "videos": {
+    "max_age_hours": 72,
+    "min_minutes": 2,
+    "max_minutes": 180,
+    "max_clipped_per_day": 4,
+    "latest_per_channel": 6,
+    "min_views_per_hour": 0,
+    "clips_per_video": 3,
+    "candidates_per_video": 8,
+    "replay_weight": 2.0,
+    "trending": {
+      "enabled": true,
+      "region": "US",
+      "categories": [
+        "20",
+        "23",
+        "24"
+      ],
+      "max_per_day": 2,
+      "min_views_per_hour": 20000
+    }
   }
 }

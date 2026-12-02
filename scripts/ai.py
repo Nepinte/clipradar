@@ -30,8 +30,9 @@ def enabled():
 
 def _prompt(m, insights_summary):
     chat = "\n".join(f"- {c}" for c in (m.get("chat_sample") or [])[:25]) or "(no chat data)"
-    return f"""Streamer: {m['streamer']} (on {m['platform']})
-Stream title: {m.get('stream_title') or 'unknown'}
+    src = "YouTube video" if m.get("kind") == "video" else f"live stream on {m['platform']}"
+    return f"""Creator: {m['streamer']} ({src}{', currently trending in the US' if m.get('origin') == 'trending' else ''})
+Title of the {'video' if m.get('kind') == 'video' else 'stream'}: {m.get('stream_title') or 'unknown'}
 Why the bot flagged it: {m['why']} (hype score {m['score']}, {m['length']}s clip)
 
 What was said in the clip (auto transcript, may have errors):
