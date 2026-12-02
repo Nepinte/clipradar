@@ -105,6 +105,23 @@ h2{font-size:44px;line-height:1;margin:0 0 10px;font-weight:800}
 .end h2{margin-bottom:24px}
 footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-size:15px;font-family:var(--mono)}
 
+.jobs{display:grid;gap:12px}
+.job{display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;background:var(--rack);border:1px solid var(--bezel);border-radius:6px;padding:12px}
+.job.running{border-color:rgba(255,176,32,.55)}
+.job .th{position:relative;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:var(--glass)}
+.job .th img{width:100%;height:100%;object-fit:cover;display:block}
+.job .th .tag{position:absolute;left:6px;top:6px;font-family:var(--mono);font-size:11px;background:rgba(0,0,0,.75);padding:2px 7px;border-radius:3px}
+.job h3{margin:0;font-size:22px;line-height:1.1}
+.job .meta{font-family:var(--mono);font-size:12px;color:var(--dim);margin-top:3px}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0 8px}
+.st{font-size:15px;font-weight:600;color:#4d5868;border-top:3px solid #2a313c;padding-top:5px}
+.st.done{color:var(--ink);border-color:var(--live)}
+.st.now{color:var(--warn);border-color:var(--warn)}
+.st.now::after{content:" …";animation:blink 1s steps(1) infinite}
+.st.fail{color:var(--rec);border-color:var(--rec)}
+.doing{font-family:var(--mono);font-size:13px;color:#c9d3df}
+.empty{font-family:var(--mono);font-size:14px;color:var(--dim);background:var(--rack);border:1px dashed var(--bezel);border-radius:6px;padding:22px}
+@media (max-width:700px){.job{grid-template-columns:1fr}.steps{grid-template-columns:repeat(3,1fr)}}
 @keyframes blink{50%{opacity:.15}}
 @keyframes sweep{from{transform:translateY(-100%)}to{transform:translateY(340%)}}
 @media (max-width:900px){
@@ -122,6 +139,7 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
   <nav>
     <a class="logo" href="./"><span class="eye" aria-hidden="true"></span>ClipRadar</a>
     <div class="links">
+      <a href="#now">Right now</a>
       <a href="#how">How it works</a>
       <a href="#setup">Setup</a>
       <a class="btn rec" href="bot.html"><span class="dot"></span>Open bot screen</a>
@@ -148,6 +166,13 @@ footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-si
       <div class="who" id="who"></div>
     </div>
   </header>
+
+  <section id="now">
+    <h2>What the bot is doing right now</h2>
+    <p class="sub" id="nowSub">Every video and stream it works on, step by step.</p>
+    <div class="jobs" id="jobs"></div>
+    <p style="margin-top:18px"><a class="btn" href="bot.html">See everything on the bot screen</a></p>
+  </section>
 
   <section id="how">
     <h2>What the bot does</h2>
@@ -244,12 +269,63 @@ function setup(ran, priv){
       <a class="go" href="${url}" target="_blank" rel="noopener">${done ? "View" : cta}</a></div>`).join("");
 }
 
+const STEPS = {
+  video: [["found","Found video"],["download","Downloaded"],["moments","Best moments"],["ai","Claude picked"],["clips","Clips made"],["post","Posted"]],
+  live:  [["found","Went live"],["recording","Recording"],["moments","Best moments"],["ai","Claude picked"],["clips","Clips made"],["post","Posted"]],
+};
+const ago = iso => { const m = Math.round((Date.now()-new Date(iso))/60000); return m < 60 ? m+"m" : m < 2880 ? Math.floor(m/60)+"h" : Math.floor(m/1440)+"d"; };
+async function publicJobs(){
+  try {
+    const get = w => fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${w}/runs?per_page=5`).then(r => r.ok ? r.json() : {});
+    const [a, b] = await Promise.all([get("clip.yml"), get("clip_video.yml")]);
+    return [...(a.workflow_runs || []).map(r => [r, "live"]), ...(b.workflow_runs || []).map(r => [r, "video"])]
+      .sort((x, y) => y[0].created_at.localeCompare(x[0].created_at)).slice(0, 4)
+      .map(([r, kind]) => ({ kind, creator: (r.display_title || "").replace(/^(Video|Clipping)\s+/, ""), title: kind === "video" ? "YouTube video" : "Live stream",
+        status: r.status === "completed" ? (r.conclusion === "success" ? "done" : "failed") : "running", started: r.created_at, url: r.html_url,
+        stage: r.status === "completed" ? "done" : (kind === "video" ? "download" : "recording"), steps: {}, log: [], public: true }));
+  } catch { return []; }
+}
+function renderJobs(list){
+  if (!list.length) { jobs.innerHTML = `<div class="empty">Nothing yet. As soon as the bot finds a trending video, a new upload or someone going live, it shows up here with every step: found, downloaded, best moments, Claude's pick, clips made, posted.</div>`; return; }
+  jobs.innerHTML = list.slice(0, 4).map(j => {
+    const steps = STEPS[j.kind] || STEPS.video, idx = steps.findIndex(([k]) => k === j.stage);
+    const cells = steps.map(([k, label], i) => {
+      let cls = "";
+      if (j.status === "failed" && i === Math.max(idx, 0)) cls = "fail";
+      else if (j.steps?.[k] || (j.stage === "done" && i < steps.length - 1 && j.status === "done") || i < idx) cls = "done";
+      else if (i === idx && j.status === "running") cls = "now";
+      let lab = label;
+      if (k === "post") {
+        const ps = j.post_state;
+        cls = ps === "needs_approval" ? "now" : ps === "queued" ? "now" : ps === "off" ? "done" : "";
+        lab = ps === "needs_approval" ? "Needs your OK" : ps === "queued" ? "In post queue" : ps === "off" ? "Saved" : label;
+      }
+      return `<div class="st ${cls}">${lab}</div>`;
+    }).join("");
+    const last = (j.log || []).slice(-1)[0];
+    const tag = j.source === "trending" ? "🔥 US trending" : j.kind === "live" ? "● LIVE" : "▶ New upload";
+    const th = j.thumb ? `<img src="${esc(j.thumb)}" alt="" loading="lazy">` : `<div class="bars" style="position:absolute;inset:0"><div class="t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="m"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="b"></div></div>`;
+    const doing = last ? last[1] : j.status === "running" ? "Working… open it to watch the live log" : j.status === "failed" ? "Stopped with an error" : "Finished";
+    return `<a class="job ${j.status === "running" ? "running" : ""}" href="${j.public ? esc(j.url) : "bot.html"}" ${j.public ? 'target="_blank" rel="noopener"' : ""} style="text-decoration:none">
+      <div class="th">${th}<span class="tag">${tag}</span></div>
+      <div><h3>${esc(j.title || j.creator)}</h3>
+        <div class="meta">${esc(j.creator)}${j.views ? " · " + Number(j.views).toLocaleString() + " views" : ""}${j.started ? " · started " + ago(j.started) + " ago" : ""}${j.clips ? " · " + j.clips + " clips made" : ""}</div>
+        <div class="steps">${cells}</div>
+        <div class="doing">${j.status === "running" ? "Now: " : ""}${esc(doing)}</div></div></a>`;
+  }).join("");
+  const running = list.some(j => j.status === "running");
+  nowSub.textContent = running ? "Working now. This updates every 15 seconds." : "Every video and stream it works on, step by step.";
+  clearTimeout(window._jt); if (running) window._jt = setTimeout(load, 15000);
+}
+
 async function load(){
-  let st = null, priv = false;
+  let st = null, priv = false, jobList = [];
   try {
     const r = await fetch("api/state");
-    if (r.ok) { const j = await r.json(); st = j.status; priv = true; }
+    if (r.ok) { const j = await r.json(); st = j.status; priv = true; jobList = j.jobs || []; }
   } catch {}
+  if (!priv) jobList = await publicJobs();
+  renderJobs(jobList);
   if (!st) { try { st = await (await fetch("status.json?t=" + Date.now())).json(); } catch {} }
   const list = Object.values(st?.streamers || {});
   const ran = !!st?.updated_at;

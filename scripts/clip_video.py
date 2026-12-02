@@ -146,6 +146,7 @@ def run_clipping(args, cfg, vcfg, ai_cfg, post_status, work, job):
 
     log(f"done: {kept} clip(s), {rejected} rejected")
     if kept:
+        job.data["post_state"] = post_status
         job.step("post", {"queued": "Clips sent to the YouTube posting queue",
                           "needs_approval": "Waiting for your OK (trending clip) - approve on the clip below",
                           "off": "Saved (posting is not set up)"}[post_status])

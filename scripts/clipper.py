@@ -447,6 +447,7 @@ def main():
                 job.update(clips=len(saver.clips))
                 job.step("clips", f"Clip made ({meta['ai']['score']}/10): {meta['ai']['title']}")
                 if will_post:
+                    job.data["post_state"] = "queued"
                     job.step("post", "Sent to the YouTube posting queue")
                 if repo():
                     for f in files:

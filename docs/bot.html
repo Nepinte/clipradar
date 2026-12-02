@@ -449,11 +449,11 @@ function renderJobs(){
     const idx = steps.findIndex(([k]) => k === j.stage);
     const cells = steps.map(([k, label], i) => {
       let cls = "";
-      if (k === "post") cls = posted || sched ? "done" : (wait || queued) ? "now" : "";
+      if (k === "post") cls = posted || sched ? "done" : (wait || queued || ["queued", "needs_approval"].includes(j.post_state)) ? "now" : j.post_state === "off" ? "done" : "";
       else if (j.status === "failed" && i === Math.max(idx, 0)) cls = "fail";
       else if (j.steps?.[k] || (j.stage === "done" && i < steps.length - 1) || i < idx) cls = "done";
       else if (i === idx && j.status === "running") cls = "now";
-      const lab = k === "post" && posted ? `Posted ${posted}` : k === "post" && sched ? `Scheduled ${sched}` : k === "post" && wait ? "Needs your OK" : label;
+      const lab = k !== "post" ? label : posted ? `Posted ${posted}` : sched ? `Scheduled ${sched}` : (wait || j.post_state === "needs_approval") ? "Needs your OK" : (queued || j.post_state === "queued") ? "In post queue" : j.post_state === "off" ? "Saved" : label;
       return `<div class="st ${cls}">${esc(lab)}</div>`;
     }).join("");
     const last = (j.log || []).slice(-1)[0];
