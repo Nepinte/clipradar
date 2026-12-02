@@ -20,8 +20,8 @@ LOCAL_STATE = ROOT / "docs" / "videos.json"
 def defaults():
     c = {"max_age_hours": 72, "min_minutes": 2, "max_minutes": 180, "max_clipped_per_day": 4,
          "min_views_per_hour": 0, "latest_per_channel": 6,
-         "trending": {"enabled": True, "region": "US", "categories": ["20", "23", "24"], "max_per_day": 2,
-                      "min_views_per_hour": 20000}}
+         "trending": {"enabled": True, "region": "US", "categories": [], "every_hours": 3, "per_run": 1,
+                      "rank_by": "views", "max_per_day": 8, "min_views_per_hour": 0}}
     user = (load_json(ROOT / "config.json", {}) or {}).get("videos", {})
     c.update({k: v for k, v in user.items() if k != "trending"})
     c["trending"].update(user.get("trending", {}))
@@ -56,7 +56,7 @@ def trending_us(c, seen, now):
             if vid in seen and seen[vid].get("status") in ("clipped", "skipped"):
                 continue
             up = parse_iso(v["snippet"]["publishedAt"].replace("Z", "+00:00"))
-            views = int(v.get("statistics", {}).get("viewCount", 0))
+            views = int(float(v.get("statistics", {}).get("viewCount") or 0))
             age_h = max(0.5, (now - up).total_seconds() / 3600) if up else 999
             mins = iso_minutes(v.get("contentDetails", {}).get("duration"))
             rec = seen.setdefault(vid, {"channel": v["snippet"]["channelTitle"], "first_seen": now_iso(), "source": "trending"})
@@ -66,7 +66,8 @@ def trending_us(c, seen, now):
             vph = views / age_h
             rec["views_per_hour"] = round(vph)
             if vph >= float(t["min_views_per_hour"]):
-                out.append((vph, vid, {"name": v["snippet"]["channelTitle"]}, "trending"))
+                rank = views if t.get("rank_by") == "views" else vph
+                out.append((rank, vid, {"name": v["snippet"]["channelTitle"]}, "trending"))
     return out
 
 
@@ -136,15 +137,23 @@ def main():
             if vph >= float(c["min_views_per_hour"]):
                 candidates.append((vph, vid, ch, "channel"))
 
-    trend = trending_us(c, seen, now)
-    if trend:
-        print(f"US trending: {len(trend)} hot video(s)")
-    trend_today = sum(1 for v in seen.values() if v.get("source") == "trending" and (v.get("clipped_at") or "").startswith(today))
-    trend = sorted(trend, key=lambda x: -x[0])[:max(0, int(c["trending"]["max_per_day"]) - trend_today)]
+    t = c["trending"]
+    last = parse_iso(state.get("last_trending_run"))
+    trend = []
+    if last and now - last < timedelta(hours=float(t["every_hours"]) - 0.25):
+        print(f"US trending: next check in {(last + timedelta(hours=float(t['every_hours'])) - now).total_seconds() / 60:.0f} min")
+    else:
+        trend = trending_us(c, seen, now)
+        if os.environ.get("YOUTUBE_API_KEY", "").strip() and t.get("enabled"):
+            state["last_trending_run"] = now_iso()
+        trend_today = sum(1 for v in seen.values() if v.get("source") == "trending" and (v.get("clipped_at") or "").startswith(today))
+        trend = sorted(trend, key=lambda x: -x[0])[:max(0, min(int(t["per_run"]), int(t["max_per_day"]) - trend_today))]
+        for rank, vid, ch, _ in trend:
+            print(f"US trending pick: {seen[vid]['title'][:60]} ({seen[vid]['views']:,} views, {ch['name']})")
 
     slots = max(0, int(c["max_clipped_per_day"]) - clipped_today)
     candidates.sort(key=lambda x: -x[0])
-    for vph, vid, ch, source in (candidates + trend)[:slots]:
+    for vph, vid, ch, source in candidates[:slots] + trend:
         url = f"https://www.youtube.com/watch?v={vid}"
         if repo():
             p = run(["gh", "workflow", "run", "clip_video.yml", "-R", repo(), "-f", f"name={ch['name']}", "-f", f"url={url}", "-f", f"source={source}"],
@@ -156,6 +165,8 @@ def main():
             print(f"(local) would clip {url}")
         if ok:
             seen[vid].update(status="clipped", clipped_at=now_iso())
+    if not os.environ.get("YOUTUBE_API_KEY", "").strip():
+        print("US trending is off: add the YOUTUBE_API_KEY secret (see SETUP.md).")
     if candidates and not slots:
         print(f"Daily limit reached ({c['max_clipped_per_day']} videos/day).")
 

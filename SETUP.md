@@ -95,7 +95,7 @@ Each line is one creator. The options:
 ## YouTube videos + US trending
 The bot checks every hour:
 - **Channels you follow** (`"videos": true`): their newest uploads. The ones getting views fastest go first.
-- **US trending:** YouTube's official most popular list for the US in Gaming, Comedy and Entertainment. It only picks videos getting at least 20,000 views an hour.
+- **US trending (every 3 hours):** it checks YouTube's official trending list for the US and clips the **most-viewed** video it hasn't clipped yet (1 per check, max 8 a day). Change it in `config.json` → `videos.trending` (`every_hours`, `per_run`, `rank_by`: `views` or `speed`, `categories`: e.g. `["20"]` gaming, `["23"]` comedy, `["24"]` entertainment, `[]` = all).
 
 It downloads the video, finds the best parts using YouTube's **most replayed** graph plus loud moments, and Claude picks the best ones and writes the title, description and hashtags.
 
@@ -106,6 +106,6 @@ It downloads the video, finds the best parts using YouTube's **most replayed** g
 
 **Trending clips wait for your OK.** They come from creators you didn't pick, so they show up on the bot screen with **Approve & post** and **Skip** buttons. Clips from creators in your own list post automatically if they have `"post": true`.
 
-Limits are in `config.json` → `videos`: up to 4 videos a day, of which up to 2 from trending, and 3 clips per video.
+Limits are in `config.json` → `videos`: up to 4 videos a day from your channels, up to 8 from trending, and 3 clips per video.
 
 **Warning:** reposting other people's uploaded videos is the fastest way to get copyright strikes or have your channel removed for "reused content". Only approve clips from creators who allow it (for example through a clipping program), and favor moments where your title or captions add something.

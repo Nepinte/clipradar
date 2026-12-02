@@ -70,13 +70,12 @@
     "trending": {
       "enabled": true,
       "region": "US",
-      "categories": [
-        "20",
-        "23",
-        "24"
-      ],
-      "max_per_day": 2,
-      "min_views_per_hour": 20000
+      "categories": [],
+      "every_hours": 3,
+      "per_run": 1,
+      "rank_by": "views",
+      "max_per_day": 8,
+      "min_views_per_hour": 0
     }
   }
 }
