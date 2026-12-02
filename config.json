@@ -111,6 +111,17 @@
       "hashtags": [
         "streamer",
         "clips"
+      ],
+      "hours": [
+        12,
+        15,
+        18,
+        20,
+        22
+      ],
+      "test_hours_between": [
+        11,
+        23
       ]
     },
     {
@@ -132,6 +143,17 @@
       "hashtags": [
         "trending",
         "viral"
+      ],
+      "hours": [
+        8,
+        11,
+        14,
+        17,
+        20
+      ],
+      "test_hours_between": [
+        7,
+        22
       ]
     },
     {
@@ -159,6 +181,17 @@
         "motivation",
         "mindset",
         "discipline"
+      ],
+      "hours": [
+        6,
+        8,
+        12,
+        17,
+        21
+      ],
+      "test_hours_between": [
+        6,
+        22
       ]
     },
     {
@@ -186,6 +219,17 @@
         "money",
         "business",
         "entrepreneur"
+      ],
+      "hours": [
+        7,
+        9,
+        12,
+        17,
+        20
+      ],
+      "test_hours_between": [
+        6,
+        22
       ]
     },
     {
@@ -210,6 +254,17 @@
       "hashtags": [
         "podcast",
         "podcastclips"
+      ],
+      "hours": [
+        9,
+        12,
+        15,
+        18,
+        21
+      ],
+      "test_hours_between": [
+        8,
+        23
       ]
     },
     {
@@ -235,6 +290,17 @@
       "hashtags": [
         "funny",
         "comedy"
+      ],
+      "hours": [
+        12,
+        16,
+        19,
+        21,
+        23
+      ],
+      "test_hours_between": [
+        11,
+        23
       ]
     },
     {
@@ -260,6 +326,17 @@
         "gaming",
         "sports",
         "highlights"
+      ],
+      "hours": [
+        13,
+        16,
+        19,
+        21,
+        23
+      ],
+      "test_hours_between": [
+        11,
+        23
       ]
     }
   ]

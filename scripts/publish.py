@@ -113,7 +113,8 @@ def main():
         ins = (insights.get("channels") or {}).get(ch["id"]) or {}
         best_hours = ins.get("best_hours") or ch.get("hours") or c["default_hours"]
         cat_w, str_w = ins.get("category_weight", {}), ins.get("streamer_weight", {})
-        cc = {**c, "max_per_day": ch.get("max_per_day", c["max_per_day"])}
+        cc = {**c, "max_per_day": ch.get("max_per_day", c["max_per_day"]),
+              "test_hours_between": ch.get("test_hours_between") or c.get("test_hours_between")}
 
         taken = [parse_iso(x["post"]["scheduled_for"]) for x in mine
                  if x.get("post", {}).get("status") in ("scheduled", "posted") and x["post"].get("scheduled_for")]
@@ -138,7 +139,7 @@ def main():
         print(f"[{ch['name']}] {len(queue)} waiting · hours {best_hours} · {len(taken)} scheduled/posted")
 
         gap = timedelta(hours=float(c["min_hours_between_posts"]))
-        slots = make_slots(now, tz, best_hours, c)
+        slots = make_slots(now, tz, best_hours, cc)
         for rank, clip in queue:
             pick = None
             for t, explore in slots:
