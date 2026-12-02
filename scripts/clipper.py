@@ -26,6 +26,9 @@ from pathlib import Path
 
 import numpy as np
 
+import ai
+import store
+
 from common import (ROOT, dashboard_url, email_card, live_url, load_json, platform_of, repo, run, send_email,
                     slug, twitch_channel, ytdlp_base)
 
@@ -49,7 +52,7 @@ class TwitchChat(threading.Thread):
     def __init__(self, channel, hype_words):
         super().__init__(daemon=True)
         self.channel, self.stop_flag = channel, False
-        self.msgs = []  # (unix_time, is_hype)
+        self.msgs = []  # (unix_time, is_hype, text)
         words = sorted({w.lower() for w in hype_words}, key=len, reverse=True)
         self.hype_re = re.compile(r"(?<!\w)(" + "|".join(re.escape(w) for w in words) + r")(?!\w)") if words else None
 
@@ -70,18 +73,23 @@ class TwitchChat(threading.Thread):
                             s.sendall(b"PONG :tmi.twitch.tv\r\n")
                         elif b" PRIVMSG " in line:
                             text = line.split(b" :", 1)[-1].decode("utf-8", "ignore").lower()
-                            self.msgs.append((time.time(), bool(self.hype_re and self.hype_re.search(text))))
+                            self.msgs.append((time.time(), bool(self.hype_re and self.hype_re.search(text)), text[:120]))
             except Exception as e:
                 log("chat reconnect:", e)
                 time.sleep(5)
 
     def per_second(self, start, seconds):
         counts = np.zeros(seconds, dtype=np.float32)
-        for t, hype in self.msgs:
+        for t, hype, _ in self.msgs:
             i = int(t - CHAT_DELAY - start)
             if 0 <= i < seconds:
                 counts[i] += 3.0 if hype else 1.0
         return counts
+
+    def sample(self, start, end, n=25):
+        texts = [x for t, _, x in self.msgs if start + CHAT_DELAY <= t <= end + CHAT_DELAY]
+        step = max(1, len(texts) // n)
+        return texts[::step][:n]
 
 
 # ---------------------------------------------------------------- recording
@@ -151,7 +159,9 @@ def rolling_median(x, w):
     if len(x) < 3:
         return np.full_like(x, np.median(x) if len(x) else 0.0)
     w = min(w, len(x) if len(x) % 2 else len(x) - 1)
-    xp = np.pad(x, w // 2, mode="edge")
+    # pad with the chunk's typical level, so a moment at the very start/end of a chunk is not
+    # compared against itself (edge padding would hide it)
+    xp = np.pad(x, w // 2, mode="constant", constant_values=float(np.median(x)))
     return np.median(np.lib.stride_tricks.sliding_window_view(xp, w), axis=1)
 
 
@@ -235,26 +245,29 @@ def ffmpeg(args, cwd=None):
         raise RuntimeError(p.stderr.strip()[-500:])
 
 
-def render_clip(chunk, start, length, out_dir, base, cfg):
+def cut_wide(chunk, start, length, out_dir, base, cfg):
     wide = f"{base}_wide.mp4"
     ffmpeg(["-ss", f"{start:.2f}", "-i", str(chunk), "-t", f"{length:.2f}",
             "-vf", f"scale=-2:'min({cfg['max_height']},ih)'", "-c:v", "libx264", "-preset", "veryfast",
             "-crf", "21", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", wide], cwd=out_dir)
-    files, transcript = [wide], ""
-    if not cfg["make_vertical"]:
-        return files, transcript
+    return wide
 
+
+def get_words(path, cfg):
+    if not (cfg["captions"] or ai.enabled()):
+        return []
+    try:
+        return transcribe_words(path, cfg["whisper_model"])
+    except Exception as e:
+        log("transcript skipped:", e)
+        return []
+
+
+def make_vertical(wide, out_dir, base, cfg, words):
     ass = None
-    if cfg["captions"]:
-        try:
-            words = transcribe_words(out_dir / wide, cfg["whisper_model"])
-            transcript = " ".join(w for _, _, w in words)
-            if words:
-                ass = f"{base}.ass"
-                write_ass(words, out_dir / ass)
-        except Exception as e:
-            log("captions skipped:", e)
-
+    if cfg["captions"] and words:
+        ass = f"{base}.ass"
+        write_ass(words, out_dir / ass)
     fg_w = int(1080 * cfg["vertical_zoom"]) // 2 * 2
     graph = ("[0:v]split=2[a][b];"
              "[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=25:2,"
@@ -266,41 +279,75 @@ def render_clip(chunk, start, length, out_dir, base, cfg):
             "-preset", "veryfast", "-crf", "22", "-c:a", "copy", "-movflags", "+faststart", vert], cwd=out_dir)
     if ass:
         (out_dir / ass).unlink(missing_ok=True)
-    files.append(vert)
-    return files, transcript
+    return vert
 
 
-# ---------------------------------------------------------------- GitHub Release
-class Uploader:
+def render_clip(chunk, start, length, out_dir, base, cfg):
+    """Kept for simple use/tests: wide + vertical with captions."""
+    wide = cut_wide(chunk, start, length, out_dir, base, cfg)
+    words = get_words(out_dir / wide, cfg)
+    files = [wide]
+    if cfg["make_vertical"]:
+        files.append(make_vertical(wide, out_dir, base, cfg, words))
+    return files, " ".join(w for _, _, w in words)
+
+
+# ---------------------------------------------------------------- saving clips
+class Saver:
+    """Private mode: Cloudflare R2. Fallback: a GitHub Release (public)."""
+
     def __init__(self, name, tag, title):
         self.name, self.tag, self.title, self.created, self.clips = name, tag, title, False, []
+        self.private = store.enabled()
 
     def notes(self):
-        rows = "\n".join(f"- **{c['time_local']}** · score {c['score']} · {c['why']}"
-                         + (f" — _{c['transcript'][:90]}_" if c.get("transcript") else "") for c in self.clips)
-        meta = json.dumps({"streamer": self.name, "clips": self.clips}, ensure_ascii=False)
+        rows = "\n".join(f"- **{c['ai']['title']}** · AI {c['ai']['score']}/10 · {c['why']}" for c in self.clips)
+        meta = json.dumps({"streamer": self.name, "clips": [
+            {"time": c["time"], "score": c["ai"]["score"], "why": c["why"], "length": c["length"], "title": c["ai"]["title"],
+             "transcript": c.get("transcript", "")[:200], "files": [Path(f).name for f in c["_paths"]]} for c in self.clips]},
+            ensure_ascii=False)
         return f"Auto clips for **{self.name}**\n\n{rows}\n\n<!-- clips-meta: {meta} -->"
 
-    def add(self, clip, paths):
-        self.clips.append(clip)
+    def add(self, meta, paths):
+        meta["_paths"] = [str(p) for p in paths]
+        self.clips.append(meta)
+        if self.private:
+            files = {}
+            for p in paths:
+                kind = "vertical" if "_vertical" in p.name else "wide"
+                key = f"media/{meta['id']}/{kind}.mp4"
+                store.upload(key, p)
+                files[kind] = key
+            meta["files"] = files
+            store.save_clip({k: v for k, v in meta.items() if not k.startswith("_")})
+            log(f"saved privately: {meta['ai']['title']}")
+            return
         if not repo():
             log("(local run) clip saved:", *paths)
             return
-        env = {**os.environ}
         if not self.created:
             p = run(["gh", "release", "create", self.tag, "-R", repo(), "--title", self.title,
-                     "--notes", self.notes()], timeout=120, env=env)
+                     "--notes", self.notes()], timeout=120)
             if p.returncode != 0:
                 log("release create failed:", p.stderr.strip())
                 return
             self.created = True
-        p = run(["gh", "release", "upload", self.tag, "-R", repo(), "--clobber", *map(str, paths)], timeout=900, env=env)
+        p = run(["gh", "release", "upload", self.tag, "-R", repo(), "--clobber", *map(str, paths)], timeout=900)
         if p.returncode != 0:
             log("upload failed:", p.stderr.strip())
-        run(["gh", "release", "edit", self.tag, "-R", repo(), "--notes", self.notes()], timeout=120, env=env)
+        run(["gh", "release", "edit", self.tag, "-R", repo(), "--notes", self.notes()], timeout=120)
 
     def url(self):
+        if self.private:
+            return dashboard_url()
         return f"https://github.com/{repo()}/releases/tag/{self.tag}" if repo() else ""
+
+
+def streamer_settings(name):
+    for s in load_json(ROOT / "streamers.json", []) or []:
+        if s.get("name", "").lower() == name.lower():
+            return s
+    return {}
 
 
 # ---------------------------------------------------------------- main
@@ -311,17 +358,30 @@ def main():
     ap.add_argument("--minutes", default="")
     args = ap.parse_args()
 
-    cfg = {**DEFAULTS, **(load_json(ROOT / "config.json", {}) or {}).get("clip", {})}
-    email_cfg = (load_json(ROOT / "config.json", {}) or {}).get("email", {})
+    full_cfg = load_json(ROOT / "config.json", {}) or {}
+    cfg = {**DEFAULTS, **full_cfg.get("clip", {})}
+    ai_cfg = {"model": "claude-sonnet-5-5", "min_score": 6.5, **full_cfg.get("ai", {})}
+    post_cfg = full_cfg.get("posting", {})
+    email_cfg = full_cfg.get("email", {})
     minutes = float(args.minutes) if str(args.minutes).strip() else float(cfg["max_record_minutes"])
     minutes = min(minutes, 330)  # GitHub job limit is 6 h
     chunk_s = int(cfg["chunk_minutes"] * 60)
+    s_cfg = streamer_settings(args.name)
+    will_post = bool(post_cfg.get("enabled", True) and s_cfg.get("post", True)
+                     and os.environ.get("UPLOADPOST_API_KEY", "").strip() and store.enabled())
+
+    insights = store.get_json("state/insights.json", {}) if store.enabled() else {}
+    insights_summary = (insights or {}).get("summary", "")
+    status = (store.get_json("state/status.json", {}) if store.enabled() else load_json(ROOT / "docs" / "status.json", {})) or {}
+    stream_title = (status.get("streamers", {}).get(slug(args.name)) or {}).get("title", "")
 
     started = datetime.now(timezone.utc)
     work = ROOT / "out" / f"{slug(args.name)}-{started:%Y%m%d-%H%M}"
     work.mkdir(parents=True, exist_ok=True)
-    uploader = Uploader(args.name, f"clips-{slug(args.name)}-{started:%Y%m%d-%H%M}",
-                        f"{args.name} · {started:%b %d %Y %H:%M} UTC")
+    saver = Saver(args.name, f"clips-{slug(args.name)}-{started:%Y%m%d-%H%M}", f"{args.name} · {started:%b %d %Y %H:%M} UTC")
+    stats = {"candidates": 0, "rejected": 0}
+    log(f"storage: {'private (R2)' if saver.private else 'GitHub Releases'} · AI: {'Claude ' + ai_cfg['model'] if ai.enabled() else 'off'}"
+        f" · auto-post: {'on' if will_post else 'off'}")
 
     chat = None
     if platform_of(args.url) == "twitch" and twitch_channel(args.url):
@@ -337,19 +397,43 @@ def main():
             counts = chat.per_second(wall_start, len(db)) if chat else None
             score, why = score_chunk(db, counts, cfg)
             b, a = int(cfg["seconds_before_peak"]), int(cfg["seconds_after_peak"])
-            peaks = pick_peaks(score, int(cfg["max_clips_per_chunk"]), int(cfg["min_gap_seconds"]),
-                               float(cfg["sensitivity"]), b, a)
-            log(f"{chunk.name}: {len(db)}s, best score {score.max():.1f}, {len(peaks)} clip(s)")
-            for p in peaks:
+            n_cand = int(cfg.get("candidates_per_chunk", 5)) if ai.enabled() else int(cfg["max_clips_per_chunk"])
+            thr = float(cfg.get("candidate_sensitivity", 1.8)) if ai.enabled() else float(cfg["sensitivity"])
+            peaks = pick_peaks(score, n_cand, int(cfg["min_gap_seconds"]), thr, b, a)
+            log(f"{chunk.name}: {len(db)}s, best signal {score.max():.1f}, {len(peaks)} candidate(s)")
+            kept = 0
+            for p in sorted(peaks, key=lambda i: -score[i]):
+                if kept >= int(cfg["max_clips_per_chunk"]):
+                    break
+                stats["candidates"] += 1
                 st, en = max(0, p - b), min(len(db), p + a)
                 t = datetime.fromtimestamp(wall_start + p, timezone.utc)
                 base = f"{slug(args.name)}_{t:%Y%m%d_%H%M%S}"
-                files, transcript = render_clip(chunk, st, en - st, work, base, cfg)
+                wide = cut_wide(chunk, st, en - st, work, base, cfg)
+                words = get_words(work / wide, cfg)
                 reason = {1: "loud moment", 2: "chat spike", 3: "loud + chat spike"}.get(int(why[p]), "hype")
-                clip = {"time": t.isoformat(timespec="seconds"), "time_local": f"{t:%H:%M:%S} UTC",
-                        "score": round(float(score[p]), 1), "why": reason, "length": int(en - st),
-                        "files": files, "transcript": transcript[:200]}
-                uploader.add(clip, [work / f for f in files])
+                meta = {
+                    "id": store.new_clip_id(t.timestamp(), slug(args.name)),
+                    "streamer": args.name, "platform": platform_of(args.url), "source_url": live_url(args.url),
+                    "stream_title": stream_title, "time": t.isoformat(timespec="seconds"),
+                    "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "length": int(en - st), "score": round(float(score[p]), 1), "why": reason,
+                    "transcript": " ".join(w for _, _, w in words)[:600],
+                    "chat_sample": chat.sample(wall_start + st, wall_start + en) if chat else [],
+                }
+                meta["ai"] = ai.judge(meta, ai_cfg["model"], insights_summary)
+                if ai.enabled() and meta["ai"]["by"] != "fallback" and meta["ai"]["score"] < float(ai_cfg["min_score"]):
+                    stats["rejected"] += 1
+                    log(f"  skip ({meta['ai']['score']}/10 {meta['ai']['category']}): {meta['ai']['reason']}")
+                    (work / wide).unlink(missing_ok=True)
+                    continue
+                files = [wide]
+                if cfg["make_vertical"]:
+                    files.append(make_vertical(wide, work, base, cfg, words))
+                meta["post"] = {"status": "queued" if will_post else "off"}
+                log(f"  KEEP {meta['ai']['score']}/10 [{meta['ai']['category']}] {meta['ai']['title']}")
+                saver.add(meta, [work / f for f in files])
+                kept += 1
                 if repo():
                     for f in files:
                         (work / f).unlink(missing_ok=True)
@@ -394,16 +478,20 @@ def main():
 
     if chat:
         chat.stop_flag = True
-    n = len(uploader.clips)
-    log(f"done: {n} clip(s)")
+    n = len(saver.clips)
+    log(f"done: {n} clip(s) kept, {stats['rejected']} of {stats['candidates']} candidates rejected by AI")
+    if will_post and n and repo():
+        p = run(["gh", "workflow", "run", "publish.yml", "-R", repo()], timeout=60)
+        log("publisher started" if p.returncode == 0 else f"could not start publisher: {p.stderr.strip()}")
     if n and email_cfg.get("on_clips_ready", True):
-        top = sorted(uploader.clips, key=lambda c: -c["score"])[:5]
-        lines = [f"<b>{n}</b> clip(s) from <b>{args.name}</b>'s stream are ready."] + [
-            f"⭐ {c['time_local']} — score {c['score']} ({c['why']})" for c in top]
-        if dashboard_url():
-            lines.append(f"<a href='{dashboard_url()}'>See them on your dashboard</a>")
+        top = sorted(saver.clips, key=lambda c: -c["ai"]["score"])[:5]
+        lines = [f"<b>{n}</b> clip(s) from <b>{args.name}</b>'s stream are ready"
+                 + (" and queued for YouTube Shorts." if will_post else ".")] + [
+            f"⭐ {c['ai']['score']}/10 · {c['ai']['title']}" for c in top]
+        if stats["rejected"]:
+            lines.append(f"Claude skipped {stats['rejected']} boring moment(s).")
         send_email(f"🎬 {n} clips ready — {args.name}",
-                   email_card(f"🎬 Clips ready: {args.name}", lines, "Download clips", uploader.url()))
+                   email_card(f"🎬 Clips ready: {args.name}", lines, "Open clips", saver.url()))
     if repo():
         shutil.rmtree(work, ignore_errors=True)
 

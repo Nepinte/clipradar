@@ -1,3 +1,6 @@
 yt-dlp
 numpy
 faster-whisper
+anthropic
+boto3
+requests

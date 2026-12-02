@@ -6,6 +6,8 @@
   "clip": {
     "max_record_minutes": 240,
     "chunk_minutes": 10,
+    "candidates_per_chunk": 6,
+    "candidate_sensitivity": 1.8,
     "max_clips_per_chunk": 3,
     "seconds_before_peak": 20,
     "seconds_after_peak": 10,
@@ -18,5 +20,20 @@
     "vertical_zoom": 1.15,
     "captions": true,
     "whisper_model": "base"
+  },
+  "ai": {
+    "model": "claude-sonnet-5-5",
+    "min_score": 6.5
+  },
+  "posting": {
+    "enabled": true,
+    "timezone": "America/New_York",
+    "max_per_day": 3,
+    "min_hours_between_posts": 2,
+    "default_hours": [12, 15, 18, 21],
+    "try_new_hours_percent": 20,
+    "post_within_hours": 36,
+    "youtube_category_id": "20",
+    "credit_streamer": true
   }
 }

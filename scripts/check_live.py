@@ -4,6 +4,8 @@ emails you when someone goes live, and starts the clipper workflow."""
 import re
 import subprocess
 import sys
+
+import store
 from datetime import datetime, timezone
 
 from common import (ROOT, STATUS_FILE, dashboard_url, email_card, live_url, load_json, now_iso,
@@ -50,7 +52,7 @@ def dispatch_clipper(name, url):
 def main():
     cfg = load_json(ROOT / "config.json", {})
     streamers = load_json(ROOT / "streamers.json", [])
-    status = load_json(STATUS_FILE, {}) or {}
+    status = (store.get_json("state/status.json", {}) if store.enabled() else load_json(STATUS_FILE, {})) or {}
     old = status.get("streamers", {})
     now = now_iso()
     new = {}
@@ -95,8 +97,12 @@ def main():
     if new != old or status.get("heartbeat") != today:
         out["updated_at"] = now
         out["heartbeat"] = today
-        save_json(STATUS_FILE, out)
-        print("status.json updated")
+        if store.enabled():
+            store.put_json("state/status.json", out)
+            print("status saved to private storage")
+        else:
+            save_json(STATUS_FILE, out)
+            print("status.json updated")
     else:
         print("no changes")
 

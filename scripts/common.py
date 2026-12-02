@@ -83,6 +83,8 @@ def repo():
 
 
 def dashboard_url():
+    if os.environ.get("DASHBOARD_URL", "").strip():  # e.g. your private Cloudflare address
+        return os.environ["DASHBOARD_URL"].strip().rstrip("/") + "/bot.html"
     r = repo()
     if "/" not in r:
         return ""

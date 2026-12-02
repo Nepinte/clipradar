@@ -25,7 +25,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install yt-dlp
-        run: pip install -q -U yt-dlp
+        run: pip install -q -U yt-dlp boto3
 
       - name: Check who is live
         env:
@@ -34,6 +34,11 @@ jobs:
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
           YTDLP_COOKIES: ${{ secrets.YTDLP_COOKIES }}
           GH_TOKEN: ${{ github.token }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
         run: python scripts/check_live.py
 
       - name: Save status

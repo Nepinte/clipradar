@@ -3,147 +3,213 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipRadar bot</title>
+<title>ClipRadar: your auto clipping bot</title>
+<meta name="description" content="ClipRadar watches your streamers, emails you when they go live, records the stream and cuts the best moments into clips.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{
   --room:#0d1117; --rack:#161c25; --bezel:#222a36; --glass:#05070a;
-  --ink:#dbe3ec; --dim:#7d8a9a;
-  --rec:#ff2e3a; --live:#2bd46a; --warn:#ffb020; --clip:#38bdf8;
+  --ink:#dbe3ec; --dim:#8794a4; --rec:#ff2e3a; --live:#2bd46a; --clip:#38bdf8; --warn:#ffb020;
   --cond:"Barlow Condensed",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--room);color:var(--ink);font-family:var(--cond);font-size:17px}
-body{background:
-  radial-gradient(1200px 500px at 50% -200px,#1b2533 0%,transparent 70%),
-  repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px),var(--room)}
+html,body{margin:0;background:var(--room);color:var(--ink);font-family:var(--cond);font-size:19px;line-height:1.45}
+body{background:radial-gradient(1100px 520px at 70% -120px,#1d2736 0%,transparent 70%),repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px),var(--room)}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--clip);outline-offset:2px}
+:focus-visible{outline:2px solid var(--clip);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
 
-/* top strip */
-.strip{display:flex;align-items:center;gap:22px;padding:14px 24px;border-bottom:1px solid var(--bezel);background:rgba(13,17,23,.85);position:sticky;top:0;z-index:5;backdrop-filter:blur(6px);flex-wrap:wrap}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:26px;letter-spacing:.01em}
-.eye{width:26px;height:26px;border-radius:50%;border:3px solid var(--ink);position:relative}
+/* nav */
+nav{display:flex;align-items:center;gap:20px;padding:18px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:26px;text-decoration:none}
+.eye{width:24px;height:24px;border-radius:50%;border:3px solid var(--ink);position:relative}
 .eye::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--rec);animation:blink 2.4s infinite}
-.state{font-family:var(--mono);font-size:13px;padding:4px 10px;border:1px solid var(--bezel);border-radius:4px;color:var(--dim)}
-.state b{color:var(--live);font-weight:600}
-.state.hot b{color:var(--rec)}
-.counters{display:flex;gap:18px;font-family:var(--mono);font-size:13px;color:var(--dim)}
-.counters span b{color:var(--ink);font-weight:600;font-size:15px;margin-right:4px}
-.clock{margin-left:auto;font-family:var(--mono);font-size:22px;letter-spacing:.04em;color:var(--ink)}
-.actions{display:flex;gap:8px}
-.act{font-family:var(--cond);font-weight:700;font-size:15px;text-decoration:none;padding:7px 14px;border-radius:4px;border:1px solid var(--bezel);background:var(--rack)}
-.act:hover{border-color:var(--dim)}
-.act.go{background:var(--rec);border-color:var(--rec);color:#fff}
+nav .links{margin-left:auto;display:flex;gap:18px;align-items:center}
+nav .links a{text-decoration:none;color:var(--dim);font-weight:600;font-size:17px}
+nav .links a:hover{color:var(--ink)}
 
-main{padding:22px 24px 60px;max-width:1600px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;gap:10px;font-family:var(--cond);font-weight:700;font-size:20px;text-decoration:none;padding:12px 22px;border-radius:5px;border:1px solid var(--bezel);background:var(--rack);color:var(--ink)}
+.btn:hover{border-color:var(--dim)}
+.btn.rec{background:var(--rec);border-color:var(--rec);color:#fff}
+.btn.rec:hover{filter:brightness(1.1)}
+.btn .dot{width:10px;height:10px;border-radius:50%;background:#fff;animation:blink 1s steps(1) infinite}
+nav .btn{font-size:16px;padding:7px 14px}
 
-/* multiview wall */
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
-.mon{background:var(--rack);border:1px solid var(--bezel);border-radius:6px;padding:8px;position:relative}
-.mon.rec{border-color:rgba(255,46,58,.6);box-shadow:0 0 0 1px rgba(255,46,58,.25),0 0 40px -10px rgba(255,46,58,.5)}
-.screen{position:relative;aspect-ratio:16/9;background:var(--glass);border-radius:3px;overflow:hidden}
-.screen iframe,.screen img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
-.bars{position:absolute;inset:0;display:grid;grid-template-rows:67% 8% 25%}
-.bars .t{display:grid;grid-template-columns:repeat(7,1fr)}
-.bars .t i:nth-child(1){background:#bfbfbf}.bars .t i:nth-child(2){background:#bfbf00}.bars .t i:nth-child(3){background:#00bfbf}
-.bars .t i:nth-child(4){background:#00bf00}.bars .t i:nth-child(5){background:#bf00bf}.bars .t i:nth-child(6){background:#bf0000}.bars .t i:nth-child(7){background:#0000bf}
-.bars .m{display:grid;grid-template-columns:repeat(7,1fr)}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center;padding:56px 0 70px}
+h1{font-size:clamp(46px,6.2vw,84px);line-height:.95;font-weight:800;margin:0 0 22px;letter-spacing:-.01em}
+.lede{font-size:22px;color:#b9c4d1;max-width:34ch;margin:0 0 30px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+
+/* hero monitor: real live data */
+.rig{background:var(--rack);border:1px solid var(--bezel);border-radius:8px;padding:10px}
+.rig .scr{position:relative;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:var(--glass)}
+.bars{position:absolute;inset:0;display:grid;grid-template-rows:67% 8% 25%;filter:saturate(.45) brightness(.42)}
+.bars .t,.bars .m{display:grid;grid-template-columns:repeat(7,1fr)}
+.bars .t i:nth-child(1){background:#bfbfbf}.bars .t i:nth-child(2){background:#bfbf00}.bars .t i:nth-child(3){background:#00bfbf}.bars .t i:nth-child(4){background:#00bf00}.bars .t i:nth-child(5){background:#bf00bf}.bars .t i:nth-child(6){background:#bf0000}.bars .t i:nth-child(7){background:#0000bf}
 .bars .m i:nth-child(odd){background:#131313}.bars .m i:nth-child(2){background:#bf00bf}.bars .m i:nth-child(4){background:#00bfbf}.bars .m i:nth-child(6){background:#bfbfbf}
 .bars .b{background:linear-gradient(90deg,#00214c 0 18%,#fff 18% 36%,#32006a 36% 54%,#131313 54%)}
-.bars{filter:saturate(.35) brightness(.38)}
-.nosig{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.nosig div{background:rgba(0,0,0,.7);padding:8px 16px;border-radius:3px;font-weight:700;font-size:20px;letter-spacing:.04em}
-.nosig small{display:block;font-family:var(--mono);font-size:11px;color:var(--dim);font-weight:400;letter-spacing:0;margin-top:2px}
-.safe{position:absolute;inset:6%;border:1px dashed rgba(255,255,255,.12);pointer-events:none}
-.osd{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;font-family:var(--mono);font-size:12px}
-.osd .r{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.65);padding:3px 8px;border-radius:3px;color:#fff}
+.scan{position:absolute;inset:0;background:linear-gradient(180deg,transparent 0,rgba(56,189,248,.18) 50%,transparent 100%);height:30%;animation:sweep 3.2s linear infinite}
+.osd{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px}
+.osd span{background:rgba(0,0,0,.7);padding:3px 9px;border-radius:3px}
+.osd .r{display:flex;align-items:center;gap:7px}
 .osd .r i{width:9px;height:9px;border-radius:50%;background:var(--rec);animation:blink 1s steps(1) infinite}
-.osd .tc{background:rgba(0,0,0,.65);padding:3px 8px;border-radius:3px}
-/* under-monitor display */
-.umd{display:flex;align-items:center;gap:10px;margin-top:8px;padding:6px 8px;background:var(--glass);border-radius:3px}
-.tally{width:12px;height:26px;border-radius:2px;background:#2a313c}
-.rec .tally{background:var(--rec);box-shadow:0 0 12px var(--rec)}
-.onair .tally{background:var(--live);box-shadow:0 0 10px var(--live)}
-.umd .n{font-weight:700;font-size:21px;line-height:1}
-.umd .p{font-family:var(--mono);font-size:11px;color:var(--dim)}
-.umd .s{margin-left:auto;text-align:right;font-family:var(--mono);font-size:12px;color:var(--dim);line-height:1.35}
-.umd .s b{display:block;font-weight:600;font-size:13px}
-.rec .umd .s b{color:var(--rec)} .onair .umd .s b{color:var(--live)}
-.title{font-family:var(--mono);font-size:12px;color:var(--dim);padding:6px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.warn{font-family:var(--mono);font-size:11px;color:var(--warn);padding:4px 4px 0}
-.mon>a.over{position:absolute;inset:0;z-index:1}
-.mon.live>a.over{display:none}
+.msg{position:absolute;left:0;right:0;bottom:0;padding:16px 18px;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.msg b{display:block;font-size:30px;line-height:1.05}
+.msg small{font-family:var(--mono);font-size:13px;color:var(--dim)}
+.who{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;background:var(--glass);border:1px solid var(--bezel);border-radius:4px;padding:5px 10px;text-decoration:none}
+.chip i{width:8px;height:8px;border-radius:50%;background:#3a4350}
+.chip.on i{background:var(--live);box-shadow:0 0 8px var(--live)}
+.chip.on{border-color:rgba(43,212,106,.4)}
 
-/* lower deck */
-.deck{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;margin-top:22px}
-.panel{background:var(--rack);border:1px solid var(--bezel);border-radius:6px;min-width:0;display:flex;flex-direction:column}
-.ph{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--bezel)}
-.ph h2{margin:0;font-size:20px;font-weight:700}
-.ph .x{margin-left:auto;display:flex;gap:6px}
-.tg{font-family:var(--cond);font-weight:600;font-size:14px;background:transparent;color:var(--dim);border:1px solid var(--bezel);border-radius:3px;padding:3px 10px;cursor:pointer}
-.tg[aria-pressed=true]{color:var(--ink);border-color:var(--clip);background:rgba(56,189,248,.12)}
-.log{font-family:var(--mono);font-size:12.5px;line-height:1.7;padding:10px 14px;flex:1;min-height:300px;max-height:520px;overflow:auto;background:var(--glass);border-radius:0 0 6px 6px}
-.log p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.log time{color:#4d5868;margin-right:10px}
-.log .k{display:inline-block;min-width:62px;font-weight:600}
-.k.det{color:var(--live)} .k.rec{color:var(--rec)} .k.cut{color:var(--clip)} .k.end{color:var(--dim)} .k.scan{color:#566273} .k.err{color:var(--warn)}
-.log .cursor{display:inline-block;width:8px;height:14px;background:var(--ink);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+/* how it works */
+section{padding:60px 0;border-top:1px solid var(--bezel)}
+h2{font-size:44px;line-height:1;margin:0 0 10px;font-weight:800}
+.sub{color:var(--dim);font-size:20px;margin:0 0 34px;max-width:60ch}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;counter-reset:s}
+.step{padding:22px 22px 24px;border-left:1px solid var(--bezel);position:relative}
+.step:first-child{border-left:0;padding-left:0}
+.step .n{font-family:var(--mono);font-size:14px;color:var(--dim)}
+.step h3{font-size:30px;margin:6px 0 8px;line-height:1}
+.step p{margin:0;color:#b9c4d1;font-size:18px}
+.step .ic{width:44px;height:44px;margin-bottom:14px}
+.s1 h3{color:var(--ink)} .s2 h3{color:var(--warn)} .s3 h3{color:var(--rec)} .s4 h3{color:var(--clip)}
 
-.reel{display:flex;gap:12px;overflow-x:auto;padding:14px;scroll-snap-type:x mandatory;min-height:440px;align-items:flex-start}
-.reel.wide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));overflow:auto;max-height:470px}
-.clip{flex:0 0 200px;scroll-snap-align:start;background:var(--glass);border-radius:4px;overflow:hidden;border:1px solid var(--bezel)}
-.clip video{display:block;width:100%;aspect-ratio:9/16;background:#000;object-fit:cover}
-.reel.wide .clip video{aspect-ratio:16/9}
-.clip .cap{padding:8px 10px}
-.clip .row{display:flex;justify-content:space-between;align-items:baseline}
-.clip .who{font-weight:700;font-size:17px}
-.clip .sc{font-family:var(--mono);font-size:12px;color:var(--clip)}
-.clip .why{font-family:var(--mono);font-size:11px;color:var(--dim)}
-.clip q{display:block;font-family:var(--mono);font-size:11px;color:#a9b4c2;margin-top:4px;quotes:"\201C" "\201D";display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.clip .dl{display:inline-block;margin-top:6px;font-weight:700;font-size:14px;text-decoration:none;color:var(--clip)}
-.empty{font-family:var(--mono);font-size:13px;color:var(--dim);padding:30px 14px;max-width:60ch}
+/* clip anatomy */
+.clipdemo{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:48px;align-items:center}
+.feat{list-style:none;padding:0;margin:0;display:grid;gap:18px}
+.feat li{display:grid;grid-template-columns:150px 1fr;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--bezel)}
+.feat b{font-size:22px}
+.feat span{color:#b9c4d1;font-size:18px}
+.phone{aspect-ratio:9/16;border-radius:22px;border:6px solid #2a3340;background:var(--glass);position:relative;overflow:hidden}
+.phone .bg{position:absolute;inset:0;background:linear-gradient(135deg,#3a1d5c,#123a52);filter:blur(8px);opacity:.8}
+.phone .vid{position:absolute;left:0;right:0;top:34%;aspect-ratio:16/9;background:linear-gradient(120deg,#6b3fd1,#1fa2c9);display:grid;place-items:center;font-weight:800;font-size:22px;color:rgba(255,255,255,.85)}
+.phone .cap{position:absolute;left:0;right:0;top:66%;text-align:center;font-weight:800;font-size:22px;text-shadow:0 0 4px #000,0 2px 0 #000}
+.phone .cap em{font-style:normal;color:#ffe600}
+.phone .score{position:absolute;top:12px;left:12px;font-family:var(--mono);font-size:12px;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:3px;color:var(--clip)}
+
+/* setup */
+.setup{display:grid;gap:0;max-width:820px}
+.task{display:grid;grid-template-columns:40px 1fr auto;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--bezel)}
+.task .box{width:28px;height:28px;border-radius:4px;border:2px solid var(--bezel);display:grid;place-items:center;font-weight:800;color:var(--room)}
+.task.done .box{background:var(--live);border-color:var(--live)}
+.task b{font-size:22px;display:block;line-height:1.1}
+.task span{color:var(--dim);font-size:17px}
+.task a.go{font-weight:700;font-size:17px;text-decoration:none;color:var(--clip);white-space:nowrap}
+.task.done a.go{color:var(--dim)}
+
+.end{text-align:center;padding:80px 0 90px}
+.end h2{margin-bottom:24px}
+footer{border-top:1px solid var(--bezel);padding:22px 0;color:var(--dim);font-size:15px;font-family:var(--mono)}
 
 @keyframes blink{50%{opacity:.15}}
-@media (max-width:900px){.deck{grid-template-columns:1fr}.wall{grid-template-columns:1fr}.clock{margin-left:0}.log{height:300px}}
+@keyframes sweep{from{transform:translateY(-100%)}to{transform:translateY(340%)}}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;gap:34px;padding-top:24px}
+  .flow{grid-template-columns:1fr 1fr}.step:nth-child(3){border-left:0;padding-left:0}
+  .clipdemo{grid-template-columns:1fr}.phone{max-width:240px}
+  nav .links a:not(.btn){display:none}
+}
+@media (max-width:560px){.flow{grid-template-columns:1fr}.step{border-left:0;padding-left:0}.feat li{grid-template-columns:1fr;gap:4px}.task{grid-template-columns:34px 1fr}.task a.go{grid-column:2}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
-<header class="strip">
-  <a class="logo" href="../" style="text-decoration:none" title="Home"><span class="eye" aria-hidden="true"></span>ClipRadar</a>
-  <div class="state" id="botState">bot <b>booting</b></div>
-  <div class="counters" id="counters"></div>
-  <div class="clock" id="clock" aria-label="UTC time">00:00:00</div>
-  <nav class="actions">
-    <a class="act" href="../">Home</a>
-    <a class="act" id="aAdd" target="_blank" rel="noopener">Add streamer</a>
-    <a class="act" id="aScan" target="_blank" rel="noopener">Scan now</a>
-    <a class="act go" id="aClip" target="_blank" rel="noopener">Record a stream</a>
-  </nav>
-</header>
-
-<main>
-  <section class="wall" id="wall" aria-label="Streamer monitors"></section>
-
-  <section class="deck">
-    <div class="panel">
-      <div class="ph"><h2>Bot log</h2></div>
-      <div class="log" id="log" role="log" aria-live="polite"></div>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="./"><span class="eye" aria-hidden="true"></span>ClipRadar</a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#setup">Setup</a>
+      <a class="btn rec" href="bot.html"><span class="dot"></span>Open bot screen</a>
     </div>
-    <div class="panel">
-      <div class="ph"><h2>Clip reel</h2>
-        <div class="x" id="fmt">
-          <button class="tg" data-f="vertical" aria-pressed="true">9:16</button>
-          <button class="tg" data-f="wide" aria-pressed="false">16:9</button>
-        </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>Your streamers go live. Your bot clips them.</h1>
+      <p class="lede">ClipRadar watches the streamers you clip, emails you the moment they go live, records the stream and cuts the best moments into ready-to-post clips.</p>
+      <div class="ctas">
+        <a class="btn rec" href="bot.html"><span class="dot"></span>Open bot screen</a>
+        <a class="btn" id="addLink" href="#" target="_blank" rel="noopener">Add a streamer</a>
       </div>
-      <div class="reel" id="reel"></div>
+    </div>
+
+    <div class="rig" aria-live="polite">
+      <div class="scr">
+        <div class="bars"><div class="t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="m"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="b"></div></div>
+        <div class="scan"></div>
+        <div class="osd"><span class="r" id="osdL"><i></i>SCANNING</span><span id="osdR">--:--:-- UTC</span></div>
+        <div class="msg"><b id="heroMsg">Connecting to the bot…</b><small id="heroSub">&nbsp;</small></div>
+      </div>
+      <div class="who" id="who"></div>
+    </div>
+  </header>
+
+  <section id="how">
+    <h2>What the bot does</h2>
+    <p class="sub">It runs on GitHub for free, around the clock. You don't need to keep your computer on.</p>
+    <div class="flow">
+      <div class="step s1">
+        <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#dbe3ec" stroke-width="2.5"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="9"/><path d="M22 22 L35 9"/></svg>
+        <div class="n">step 1</div><h3>Watch</h3>
+        <p>Checks your Twitch, Kick and YouTube streamers every 5 minutes.</p>
+      </div>
+      <div class="step s2">
+        <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#ffb020" stroke-width="2.5"><rect x="5" y="10" width="34" height="24" rx="3"/><path d="M5 12 L22 25 L39 12"/></svg>
+        <div class="n">step 2</div><h3>Alert</h3>
+        <p>Sends an email to your Gmail the moment someone goes live.</p>
+      </div>
+      <div class="step s3">
+        <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#ff2e3a" stroke-width="2.5"><rect x="4" y="11" width="26" height="22" rx="3"/><path d="M30 19 L40 13 V31 L30 25"/><circle cx="12" cy="18" r="2.5" fill="#ff2e3a"/></svg>
+        <div class="n">step 3</div><h3>Record</h3>
+        <p>Records the stream for up to 4 hours while it's live.</p>
+      </div>
+      <div class="step s4">
+        <svg class="ic" viewBox="0 0 44 44" fill="none" stroke="#38bdf8" stroke-width="2.5"><circle cx="11" cy="32" r="6"/><circle cx="11" cy="12" r="6"/><path d="M16 15 L40 34 M16 29 L40 10"/></svg>
+        <div class="n">step 4</div><h3>Clip &amp; post</h3>
+        <p>Claude picks the best moments, writes the title, and posts them as YouTube Shorts.</p>
+      </div>
     </div>
   </section>
-</main>
+
+  <section>
+    <div class="clipdemo">
+      <div>
+        <h2>How it picks the moments</h2>
+        <p class="sub">Every second of the stream gets a hype score. The highest scores become clips.</p>
+        <ul class="feat">
+          <li><b>Loud moments</b><span>Screams, laughing and sudden reactions push the score up.</span></li>
+          <li><b>Chat going crazy</b><span>On Twitch, a burst of messages or words like KEKW, W, 💀 and "clip it" count too.</span></li>
+          <li><b>Ready to post</b><span>Each moment comes as a 9:16 vertical clip for TikTok, Shorts and Reels, plus a normal 16:9 one.</span></li>
+          <li><b>Auto captions</b><span>Big word-by-word captions, with the word being spoken in yellow.</span></li>
+          <li><b>Claude decides</b><span>Claude reads what was said and what chat typed, rates how funny or crazy it is, and drops the boring ones.</span></li>
+          <li><b>Learns your channel</b><span>Checks the views on every Short, then posts at the hours that work and favours the kinds of clips your viewers like.</span></li>
+        </ul>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="bg"></div><div class="score">hype 8.4</div>
+        <div class="vid">▶</div>
+        <div class="cap">NO <em>WAY</em> BRO</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup">
+    <h2>Finish setup</h2>
+    <p class="sub">Do these once. Each one opens the right page on GitHub.</p>
+    <div class="setup" id="setupList"></div>
+  </section>
+
+  <div class="end">
+    <h2>See what the bot is doing right now</h2>
+    <a class="btn rec" href="bot.html"><span class="dot"></span>Open bot screen</a>
+  </div>
+</div>
+<footer><div class="wrap">ClipRadar runs on GitHub Actions. Only post clips of streamers who allow clipping.</div></footer>
 
 <script>
 const qs = new URLSearchParams(location.search);
@@ -152,167 +218,58 @@ if (!REPO && location.hostname.endsWith(".github.io")) {
   const owner = location.hostname.split(".")[0];
   REPO = owner + "/" + (location.pathname.split("/").filter(Boolean)[0] || location.hostname);
 }
-const GH = REPO ? "https://github.com/" + REPO : "#";
-aAdd.href = GH + "/edit/main/streamers.json";
-aScan.href = GH + "/actions/workflows/watch.yml";
-aClip.href = GH + "/actions/workflows/clip.yml";
-const HOST = location.hostname || "localhost";
-
+REPO = REPO || "Nepinte/clipradar";
+const GH = "https://github.com/" + REPO;
+document.getElementById("addLink").href = GH + "/edit/main/streamers.json";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pad = n => String(n).padStart(2, "0");
-const tc = ms => { const s = Math.max(0, Math.floor(ms/1000)); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`; };
-const hhmm = iso => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-const ago = iso => { const m = Math.round((Date.now()-new Date(iso))/60000); return m < 60 ? m+"m" : m < 2880 ? Math.floor(m/60)+"h" : Math.floor(m/1440)+"d"; };
+const pad = n => String(n).padStart(2,"0");
+setInterval(() => { const d = new Date(); osdR.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`; }, 1000);
 
-let STATUS = {streamers:{}}, RUNS = [], CLIPS = [], FMT = "vertical", apiNote = "";
+const GUIDE = GH + "/blob/main/SETUP.md";
+function setup(ran, priv){
+  const steps = [
+    [false, "Make a Gmail app password", "Google gives you a 16-letter password for the bot. 2-Step Verification has to be on.", "https://myaccount.google.com/apppasswords", "Get password"],
+    [false, "Add your Gmail to GitHub", "Add two secrets: GMAIL_ADDRESS and GMAIL_APP_PASSWORD, so alerts reach your inbox.", GH + "/settings/secrets/actions", "Add secrets"],
+    [false, "Pick your streamers", "Put the Twitch, Kick or YouTube links of the people you clip in streamers.json.", GH + "/edit/main/streamers.json", "Edit list"],
+    [ran, "Start the bot", "Click Run workflow once. After that it checks every 5 minutes by itself.", GH + "/actions/workflows/watch.yml", "Run it"],
+    [priv, "Make it private", "Move the site and clips to Cloudflare, so only your Google login can open them. Free.", GUIDE + "#private-website", "Open guide"],
+    [false, "Turn on Claude AI", "Claude picks the funny moments and writes titles. Add the ANTHROPIC_API_KEY secret.", GUIDE + "#claude-ai", "Open guide"],
+    [false, "Connect YouTube", "Connect your channel in Upload-Post and add 2 secrets. The bot then posts Shorts by itself.", GUIDE + "#youtube-posting", "Open guide"],
+  ];
+  setupList.innerHTML = steps.map(([done, t, d, url, cta]) => `
+    <div class="task ${done ? "done" : ""}"><span class="box">${done ? "✓" : ""}</span>
+      <div><b>${t}</b><span>${done ? "Done." : d}</span></div>
+      <a class="go" href="${url}" target="_blank" rel="noopener">${done ? "View" : cta}</a></div>`).join("");
+}
 
-/* ---------- data ---------- */
-async function getStatus(){
-  try { STATUS = await (await fetch("status.json?t=" + Date.now())).json(); } catch { }
-  render();
-}
-async function api(path){
-  const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`);
-  if (r.status === 403 || r.status === 429) { apiNote = "GitHub API rate limit reached, retrying in a few minutes"; throw 0; }
-  if (!r.ok) throw 0;
-  apiNote = ""; return r.json();
-}
-async function getRuns(){
-  if (!REPO) return;
+async function load(){
+  let st = null, priv = false;
   try {
-    const d = await api("actions/workflows/clip.yml/runs?per_page=30");
-    RUNS = (d.workflow_runs || []).map(r => ({
-      name: (r.display_title || "").replace(/^Clipping\s+/, ""), status: r.status, conclusion: r.conclusion,
-      start: r.run_started_at || r.created_at, end: r.status === "completed" ? r.updated_at : null, url: r.html_url }));
+    const r = await fetch("api/state");
+    if (r.ok) { const j = await r.json(); st = j.status; priv = true; }
   } catch {}
-  render();
-}
-async function getClips(){
-  if (!REPO) return;
-  try {
-    const rels = await api("releases?per_page=30");
-    CLIPS = [];
-    for (const rel of rels) {
-      if (!rel.tag_name.startsWith("clips-")) continue;
-      const m = (rel.body || "").match(/<!-- clips-meta: ([\s\S]*?) -->/);
-      let meta = {}; try { meta = m ? JSON.parse(m[1]) : {}; } catch {}
-      const assets = Object.fromEntries((rel.assets || []).map(a => [a.name, a.browser_download_url]));
-      for (const c of meta.clips || []) {
-        const files = {};
-        for (const f of c.files || []) if (assets[f]) files[f.includes("_vertical") ? "vertical" : "wide"] = assets[f];
-        if (Object.keys(files).length) CLIPS.push({...c, streamer: meta.streamer, files});
-      }
-    }
-    CLIPS.sort((a,b) => b.time.localeCompare(a.time));
-  } catch {}
-  renderReel(); render();
-}
-
-/* ---------- monitors ---------- */
-const recordingRun = name => RUNS.find(r => r.status !== "completed" && r.name.toLowerCase() === name.toLowerCase());
-function embed(s){
-  const u = s.url.toLowerCase();
-  if (s.platform === "twitch") { const ch = (u.match(/twitch\.tv\/([a-z0-9_]+)/)||[])[1]; if (ch) return `https://player.twitch.tv/?channel=${ch}&parent=${HOST}&muted=true&autoplay=true`; }
-  if (s.platform === "kick")   { const ch = (u.match(/kick\.com\/([a-z0-9_-]+)/)||[])[1]; if (ch) return `https://player.kick.com/${ch}?muted=true&autoplay=true`; }
-  if (s.platform === "youtube" && s.video_id) return `https://www.youtube.com/embed/${s.video_id}?autoplay=1&mute=1`;
-  return null;
-}
-function liveLink(s){ const u = s.url.replace(/\/$/,""); return s.platform === "youtube" && !/\/(live|watch)/.test(u) ? u + "/live" : u; }
-const BARS = `<div class="bars"><div class="t">${"<i></i>".repeat(7)}</div><div class="m">${"<i></i>".repeat(7)}</div><div class="b"></div></div>`;
-
-let lastWallKey = "";
-function render(){
-  const list = Object.values(STATUS.streamers || {}).sort((a,b) => (b.state==="live")-(a.state==="live") || a.name.localeCompare(b.name));
+  if (!st) { try { st = await (await fetch("status.json?t=" + Date.now())).json(); } catch {} }
+  const list = Object.values(st?.streamers || {});
+  const ran = !!st?.updated_at;
+  setup(ran, priv);
   const live = list.filter(s => s.state === "live");
-  const recs = list.filter(s => recordingRun(s.name));
-  const today = new Date().toDateString();
-  const cutToday = CLIPS.filter(c => new Date(c.time).toDateString() === today).length;
-
-  botState.className = "state" + (recs.length ? " hot" : "");
-  botState.innerHTML = recs.length ? `bot <b>recording ${recs.length}</b>` : live.length ? `bot <b>watching</b>` : `bot <b>scanning</b>`;
-  counters.innerHTML = `<span><b>${list.length}</b>tracked</span><span><b>${live.length}</b>live</span><span><b>${cutToday}</b>clips today</span>`;
-  document.title = (recs.length ? "● REC " : live.length ? `(${live.length}) ` : "") + "ClipRadar bot";
-
-  // only rebuild monitors when something structural changes, so live players don't reload
-  const key = JSON.stringify(list.map(s => [s.name, s.state, s.video_id, !!recordingRun(s.name), s.error]));
-  if (key !== lastWallKey) {
-    lastWallKey = key;
-    wall.innerHTML = list.length ? list.map(monitor).join("") :
-      (STATUS.updated_at ? `<div class="empty">No streamers on the wall yet. Click Add streamer and put their links in the list.</div>`
-       : `<div class="empty" style="font-size:15px">The bot hasn't run yet, so the wall is empty. Click <a href="${GH}/actions/workflows/watch.yml" target="_blank" rel="noopener" style="color:var(--clip)">Scan now</a>, then Run workflow. Monitors show up here about a minute later.</div>`);
+  if (!ran) {
+    heroMsg.textContent = "The bot hasn't run yet";
+    heroSub.textContent = "Finish setup below to switch it on";
+    osdL.innerHTML = "<i></i>STANDBY";
+  } else if (live.length) {
+    heroMsg.textContent = live.length === 1 ? `${live[0].name} is live` : `${live.length} streamers are live`;
+    heroSub.textContent = live.some(s => s.auto_clip) ? "Recording and clipping now" : "Alerts sent";
+    osdL.innerHTML = "<i></i>REC";
+  } else {
+    heroMsg.textContent = "Nobody is live right now";
+    heroSub.textContent = `Watching ${list.length} streamer${list.length === 1 ? "" : "s"}, checking every 5 min`;
+    osdL.innerHTML = "<i></i>SCANNING";
   }
-  tickTimecodes();
-  renderLog(list);
+  who.innerHTML = list.sort((a,b) => (b.state==="live")-(a.state==="live")).map(s =>
+    `<a class="chip ${s.state === "live" ? "on" : ""}" href="bot.html"><i></i>${esc(s.name)}</a>`).join("");
 }
-function monitor(s){
-  const run = recordingRun(s.name), isLive = s.state === "live";
-  const cls = run ? "rec" : isLive ? "onair" : "";
-  const src = isLive ? embed(s) : null;
-  const screen = isLive
-    ? (src ? `<iframe src="${esc(src)}" allow="autoplay; fullscreen" allowfullscreen title="${esc(s.name)} live"></iframe>`
-           : (s.thumbnail ? `<img src="${esc(s.thumbnail)}" alt="">` : BARS))
-    : `${BARS}<div class="nosig"><div>No signal<small>${s.ended_at ? "last live " + ago(s.ended_at) + " ago" : "waiting for stream"}</small></div></div>`;
-  const osd = run
-    ? `<div class="osd"><span class="r"><i></i>REC</span><span class="tc" data-since="${esc(run.start)}">00:00:00</span></div>`
-    : isLive ? `<div class="osd"><span></span><span class="tc" data-since="${esc(s.live_since)}">00:00:00</span></div>` : "";
-  const status = run ? `<b>Recording</b>clipping highlights` : isLive ? `<b>Live</b>${s.auto_clip ? "recorder starting" : "alerts only"}` : `<b>Offline</b>${s.auto_clip ? "auto clip armed" : "alerts only"}`;
-  return `<article class="mon ${cls} ${isLive ? "live" : ""}">
-    <a class="over" href="${esc(liveLink(s))}" target="_blank" rel="noopener" aria-label="Open ${esc(s.name)}"></a>
-    <div class="screen">${screen}<div class="safe"></div>${osd}</div>
-    <div class="umd"><span class="tally"></span><div><div class="n">${esc(s.name)}</div><div class="p">${esc(s.platform)}</div></div><div class="s">${status}</div></div>
-    ${isLive && s.title ? `<div class="title">${esc(s.title)}</div>` : ""}
-    ${s.error ? `<div class="warn">Can't reach ${esc(s.platform)}: ${esc(s.error).slice(0,90)}</div>` : ""}
-  </article>`;
-}
-function tickTimecodes(){ document.querySelectorAll(".tc[data-since]").forEach(e => e.textContent = tc(Date.now() - new Date(e.dataset.since))); }
-
-/* ---------- log ---------- */
-let lastLog = "";
-function renderLog(list){
-  const ev = [];
-  for (const s of list) {
-    if (s.live_since) ev.push([s.live_since, "det", "DETECT", `${s.name} went live on ${s.platform}`]);
-    if (s.ended_at) ev.push([s.ended_at, "end", "LOST", `${s.name} stream ended`]);
-    if (s.error) ev.push([STATUS.updated_at, "err", "WARN", `${s.name}: ${s.error.slice(0,80)}`]);
-  }
-  for (const r of RUNS) {
-    ev.push([r.start, "rec", "REC", `recorder armed on ${r.name}`]);
-    if (r.end) ev.push([r.end, r.conclusion === "success" ? "end" : "err", "STOP", `recorder off ${r.name} (${r.conclusion})`]);
-  }
-  for (const c of CLIPS) ev.push([c.time, "cut", "CUT", `${c.streamer} ${c.length}s clip, score ${c.score}, ${c.why}`]);
-  if (STATUS.updated_at) ev.push([STATUS.updated_at, "scan", "SCAN", `checked ${list.length} streamers`]);
-  if (apiNote) ev.push([new Date().toISOString(), "err", "WARN", apiNote]);
-  ev.sort((a,b) => new Date(b[0]) - new Date(a[0]));
-  const html = `<p><span class="cursor"></span></p>` + (ev.length ? ev.slice(0, 80).map(([t,k,l,m]) =>
-    `<p><time>${hhmm(t)}</time><span class="k ${k}">${l}</span>${esc(m)}</p>`).join("")
-    : `<p class="empty" style="padding:0">Nothing yet. The bot writes here when it scans, detects a stream, records or cuts a clip.</p>`);
-  if (html !== lastLog) { log.innerHTML = html; lastLog = html; }
-}
-
-/* ---------- reel ---------- */
-function renderReel(){
-  reel.classList.toggle("wide", FMT === "wide");
-  const list = CLIPS.filter(c => c.files[FMT] || c.files.wide).slice(0, 40);
-  reel.innerHTML = list.length ? list.map(c => {
-    const src = c.files[FMT] || c.files.wide;
-    return `<figure class="clip" style="margin:0"><video controls preload="metadata" playsinline src="${esc(src)}#t=0.5"></video>
-      <figcaption class="cap"><div class="row"><span class="who">${esc(c.streamer)}</span><span class="sc">${esc(c.score)}</span></div>
-      <div class="why">${hhmm(c.time)} · ${esc(c.why)}</div>${c.transcript ? `<q>${esc(c.transcript.slice(0,80))}</q>` : ""}
-      <a class="dl" href="${esc(src)}">Download</a></figcaption></figure>`;
-  }).join("") : `<div class="empty">No clips yet. When a tracked streamer goes live, the bot records them and the best moments land here.</div>`;
-}
-fmt.addEventListener("click", e => {
-  const b = e.target.closest(".tg"); if (!b) return;
-  FMT = b.dataset.f; fmt.querySelectorAll(".tg").forEach(x => x.setAttribute("aria-pressed", x === b));
-  renderReel();
-});
-
-/* ---------- clock + loops ---------- */
-setInterval(() => { const d = new Date(); clock.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`; tickTimecodes(); }, 1000);
-getStatus(); getRuns(); getClips();
-setInterval(getStatus, 60_000);
-setInterval(getRuns, 2 * 60_000);
-setInterval(getClips, 5 * 60_000);
+load(); setInterval(load, 60_000);
 </script>
 </body>
 </html>
