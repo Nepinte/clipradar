@@ -9,14 +9,16 @@ export async function onRequestGet({ env, request }) {
     return o ? o.json() : null;
   };
   const wantClips = new URL(request.url).searchParams.get("clips") === "1";
-  const [status, insights] = await Promise.all([getJson("state/status.json"), getJson("state/insights.json")]);
+  const [status, insights, jobList] = await Promise.all([
+    getJson("state/status.json"), getJson("state/insights.json"), B.list({ prefix: "jobs/", limit: 12 })]);
+  const jobs = (await Promise.all(jobList.objects.map((o) => getJson(o.key)))).filter(Boolean);
   let clips;
   if (wantClips) {
     const list = await B.list({ prefix: "meta/", limit: 120 });
     clips = (await Promise.all(list.objects.map((o) => getJson(o.key)))).filter(Boolean);
   }
   return Response.json(
-    { mode: "private", status: status || { streamers: {} }, insights, clips },
+    { mode: "private", status: status || { streamers: {} }, insights, clips, jobs },
     { headers: { "cache-control": "no-store" } }
   );
 }

@@ -130,6 +130,28 @@ main{padding:22px 24px 60px;max-width:1600px;margin:0 auto}
 .kv li span{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
 .kv a{text-decoration:none}
 @media (max-width:900px){.ins-grid,.kpis{grid-template-columns:1fr 1fr}}
+.act-panel{margin-top:16px}
+#jobs{padding:12px;display:grid;gap:12px}
+.job{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;background:var(--glass);border:1px solid var(--bezel);border-radius:5px;padding:12px}
+.job.running{border-color:rgba(255,176,32,.5)}
+.job .th{position:relative;aspect-ratio:16/9;border-radius:3px;overflow:hidden;background:#000}
+.job .th img{width:100%;height:100%;object-fit:cover;display:block}
+.job .th .tag{position:absolute;left:6px;top:6px;font-family:var(--mono);font-size:11px;background:rgba(0,0,0,.75);padding:2px 7px;border-radius:3px}
+.job h3{margin:0;font-size:20px;line-height:1.15}
+.job .sub{font-family:var(--mono);font-size:12px;color:var(--dim);margin-top:2px}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:12px 0 8px}
+.st{font-size:14px;font-weight:600;color:#4d5868;border-top:3px solid #2a313c;padding-top:5px}
+.st.done{color:var(--ink);border-color:var(--live)}
+.st.now{color:var(--warn);border-color:var(--warn)}
+.st.now::after{content:" …";animation:blink 1s steps(1) infinite}
+.st.fail{color:var(--rec);border-color:var(--rec)}
+.job .doing{font-family:var(--mono);font-size:12.5px;color:#c9d3df}
+.job .cnt{display:flex;gap:14px;font-family:var(--mono);font-size:12px;color:var(--dim);margin-top:6px;flex-wrap:wrap}
+.job .cnt b{color:var(--ink)}
+.job details{margin-top:6px}.job summary{cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--clip)}
+.job details p{margin:2px 0;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.job details time{color:#4d5868;margin-right:8px}
+@media (max-width:700px){.job{grid-template-columns:1fr}.steps{grid-template-columns:repeat(3,1fr)}}
 @keyframes blink{50%{opacity:.15}}
 @media (max-width:900px){.deck{grid-template-columns:1fr}.wall{grid-template-columns:1fr}.clock{margin-left:0}.log{height:300px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -151,6 +173,11 @@ main{padding:22px 24px 60px;max-width:1600px;margin:0 auto}
 
 <main>
   <section class="wall" id="wall" aria-label="Streamer monitors"></section>
+
+  <section class="panel act-panel">
+    <div class="ph"><h2>Bot activity</h2><span class="phs" id="actWhen">what the bot is doing, step by step</span></div>
+    <div id="jobs"></div>
+  </section>
 
   <section class="deck">
     <div class="panel">
@@ -194,14 +221,14 @@ const tc = ms => { const s = Math.max(0, Math.floor(ms/1000)); return `${pad(Mat
 const hhmm = iso => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 const ago = iso => { const m = Math.round((Date.now()-new Date(iso))/60000); return m < 60 ? m+"m" : m < 2880 ? Math.floor(m/60)+"h" : Math.floor(m/1440)+"d"; };
 
-let STATUS = {streamers:{}}, RUNS = [], CLIPS = [], FMT = "vertical", apiNote = "", PRIVATE = null, INSIGHTS = null;
+let JOBS = [], STATUS = {streamers:{}}, RUNS = [], CLIPS = [], FMT = "vertical", apiNote = "", PRIVATE = null, INSIGHTS = null;
 
 /* ---------- data ---------- */
 async function getStatus(){
   if (PRIVATE !== false) {
     try {
       const r = await fetch("api/state");
-      if (r.ok) { const j = await r.json(); STATUS = j.status || STATUS; INSIGHTS = j.insights; PRIVATE = true; render(); renderInsights(); return; }
+      if (r.ok) { const j = await r.json(); STATUS = j.status || STATUS; INSIGHTS = j.insights; JOBS = j.jobs || []; PRIVATE = true; render(); renderInsights(); renderJobs(); return; }
     } catch {}
     PRIVATE = false;
   }
@@ -217,12 +244,13 @@ async function api(path){
 async function getRuns(){
   if (!REPO) return;
   try {
-    const d = await api("actions/workflows/clip.yml/runs?per_page=30");
-    RUNS = (d.workflow_runs || []).map(r => ({
+    const [d1, d2] = await Promise.all([api("actions/workflows/clip.yml/runs?per_page=20"), api("actions/workflows/clip_video.yml/runs?per_page=20").catch(() => ({}))]);
+    const d = { workflow_runs: [...(d1.workflow_runs || []), ...(d2.workflow_runs || []).map(r => ({...r, _video: true}))] };
+    RUNS = (d.workflow_runs || []).map(r => ({ video: !!r._video,
       name: (r.display_title || "").replace(/^Clipping\s+/, ""), status: r.status, conclusion: r.conclusion,
       start: r.run_started_at || r.created_at, end: r.status === "completed" ? r.updated_at : null, url: r.html_url }));
   } catch {}
-  render();
+  render(); renderJobs();
 }
 async function getClips(){
   if (PRIVATE === null) await getStatus();
@@ -231,13 +259,13 @@ async function getClips(){
       const j = await (await fetch("api/state?clips=1")).json();
       INSIGHTS = j.insights;
       CLIPS = (j.clips || []).map(c => ({
-        id: c.id, time: c.time, streamer: c.streamer, kind: c.kind, origin: c.origin, length: c.length, why: c.why, transcript: c.transcript,
+        id: c.id, job: c.job, time: c.time, streamer: c.streamer, kind: c.kind, origin: c.origin, length: c.length, why: c.why, transcript: c.transcript,
         score: c.ai?.score, title: c.ai?.title, category: c.ai?.category, reason: c.ai?.reason,
         post: c.post || {}, metrics: c.metrics || {},
         files: Object.fromEntries(Object.entries(c.files || {}).map(([k, v]) => [k, "api/" + v])) }));
       CLIPS.sort((a,b) => b.time.localeCompare(a.time));
     } catch {}
-    renderReel(); render(); renderInsights(); return;
+    renderReel(); render(); renderInsights(); renderJobs(); return;
   }
   try {
     const rels = await api("releases?per_page=30");
@@ -398,6 +426,53 @@ function renderInsights(){
       <div><h3>Best kinds of clips</h3><ul class="kv">${cats || "<li>Not enough data yet</li>"}</ul></div>
       <div><h3>Top Shorts</h3><ul class="kv">${top || "<li>Not enough data yet</li>"}</ul></div>
     </div>`;
+}
+const STEPS = {
+  video: [["found","Found video"],["download","Downloaded"],["moments","Best moments"],["ai","Claude picked"],["clips","Clips made"],["post","Posted"]],
+  live:  [["found","Went live"],["recording","Recording"],["moments","Best moments"],["ai","Claude picked"],["clips","Clips made"],["post","Posted"]],
+};
+function renderJobs(){
+  const box = document.getElementById("jobs"); if (!box) return;
+  let jobs = JOBS;
+  if (!PRIVATE) {  // public mode: build simple cards from GitHub runs
+    jobs = RUNS.slice(0, 8).map(r => ({ kind: r.video ? "video" : "live", creator: r.name.replace(/^Video\s+/, ""), title: r.video ? "YouTube video" : "Live stream",
+      status: r.status === "completed" ? (r.conclusion === "success" ? "done" : "failed") : "running", started: r.start, url: r.url,
+      stage: r.status === "completed" ? "done" : (r.video ? "download" : "recording"), steps: {}, log: [], public: true }));
+  }
+  if (!jobs.length) { box.innerHTML = `<div class="empty">Nothing yet. When the bot finds a trending video, a new upload or a live stream, you'll see every step here: found, downloaded, best moments, Claude's pick, clips made, posted.</div>`; return; }
+  const openIds = [...box.querySelectorAll("details[open]")].map(d => d.dataset.id);
+  box.innerHTML = jobs.map(j => {
+    const steps = STEPS[j.kind] || STEPS.video;
+    const mine = CLIPS.filter(c => c.job === j.id);
+    const posted = mine.filter(c => c.post?.status === "posted").length, sched = mine.filter(c => c.post?.status === "scheduled").length;
+    const wait = mine.filter(c => c.post?.status === "needs_approval").length, queued = mine.filter(c => c.post?.status === "queued").length;
+    const idx = steps.findIndex(([k]) => k === j.stage);
+    const cells = steps.map(([k, label], i) => {
+      let cls = "";
+      if (k === "post") cls = posted || sched ? "done" : (wait || queued) ? "now" : "";
+      else if (j.status === "failed" && i === Math.max(idx, 0)) cls = "fail";
+      else if (j.steps?.[k] || (j.stage === "done" && i < steps.length - 1) || i < idx) cls = "done";
+      else if (i === idx && j.status === "running") cls = "now";
+      const lab = k === "post" && posted ? `Posted ${posted}` : k === "post" && sched ? `Scheduled ${sched}` : k === "post" && wait ? "Needs your OK" : label;
+      return `<div class="st ${cls}">${esc(lab)}</div>`;
+    }).join("");
+    const last = (j.log || []).slice(-1)[0];
+    const tag = j.source === "trending" ? "🔥 US trending" : j.kind === "live" ? "● LIVE" : "▶ New upload";
+    const thumb = j.thumb ? `<img src="${esc(j.thumb)}" alt="" loading="lazy">` : BARS;
+    return `<article class="job ${j.status === "running" ? "running" : ""}">
+      <div class="th">${thumb}<span class="tag">${tag}</span></div>
+      <div>
+        <h3>${esc(j.title || j.creator)}</h3>
+        <div class="sub">${esc(j.creator)}${j.views ? " · " + Number(j.views).toLocaleString() + " views" : ""} · started ${j.started ? ago(j.started) + " ago" : ""}${j.url ? ` · <a href="${esc(j.url)}" target="_blank" rel="noopener">open</a>` : ""}</div>
+        <div class="steps">${cells}</div>
+        <div class="doing">${j.status === "running" ? "Now: " : j.status === "failed" ? "Stopped: " : ""}${esc(last ? last[1] : j.public ? (j.status === "running" ? "Working… open it on GitHub to watch the live log" : "Finished") : "")}</div>
+        ${j.public ? "" : `<div class="cnt"><span><b>${j.checked || 0}</b> moments checked</span><span><b>${j.clips || 0}</b> clips made</span><span><b>${j.rejected || 0}</b> skipped as boring</span>${posted ? `<span><b>${posted}</b> posted</span>` : ""}${sched ? `<span><b>${sched}</b> scheduled</span>` : ""}${wait ? `<span><b>${wait}</b> need your OK</span>` : ""}</div>
+        ${(j.log || []).length ? `<details data-id="${esc(j.id)}" ${openIds.includes(j.id) ? "open" : ""}><summary>Show what happened</summary>${j.log.map(([t, m]) => `<p><time>${hhmm(t)}</time>${esc(m)}</p>`).join("")}</details>` : ""}`}
+      </div></article>`;
+  }).join("");
+  const running = jobs.some(j => j.status === "running");
+  actWhen.textContent = running ? "working now, updates every 15 s" : "what the bot is doing, step by step";
+  clearTimeout(window._jt); if (running && PRIVATE) window._jt = setTimeout(getStatus, 15000);
 }
 function fmtH(h){ return ((h % 12) || 12) + (h < 12 ? "am" : "pm"); }
 reel.addEventListener("click", async e => {

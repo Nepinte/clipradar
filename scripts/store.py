@@ -91,3 +91,52 @@ def all_clips(limit=400):
 
 def save_clip(meta):
     put_json(f"meta/{meta['id']}.json", meta)
+
+
+class Job:
+    """Live progress of one bot job (a video or a live stream), shown on the bot screen.
+    Stages: found -> download/recording -> moments -> ai -> clips -> post -> done"""
+
+    def __init__(self, kind, creator, title, url, source, **extra):
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        safe = "".join(ch if ch.isalnum() else "-" for ch in creator.lower())[:30]
+        self.id = f"{9_999_999_999 - int(now.timestamp()):010d}_{safe}"
+        self.data = {"id": self.id, "kind": kind, "creator": creator, "title": title, "url": url, "source": source,
+                     "started": now.isoformat(timespec="seconds"), "stage": "found", "steps": {"found": now.isoformat(timespec="seconds")},
+                     "status": "running", "clips": 0, "rejected": 0, "checked": 0, "log": [], **extra}
+        self.save()
+
+    def _now(self):
+        from datetime import datetime, timezone
+        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    def step(self, stage, note=""):
+        self.data["stage"] = stage
+        self.data["steps"].setdefault(stage, self._now())
+        if note:
+            self.note(note, save=False)
+        self.save()
+
+    def note(self, text, save=True):
+        self.data["log"] = (self.data["log"] + [[self._now(), text]])[-30:]
+        self.data["updated"] = self._now()
+        if save:
+            self.save()
+
+    def update(self, **kw):
+        self.data.update(kw)
+        self.save()
+
+    def finish(self, status="done", note=""):
+        self.data["status"] = status
+        self.data["steps"].setdefault("done", self._now())
+        self.step("done", note)
+
+    def save(self):
+        self.data["updated"] = self._now()
+        if enabled():
+            try:
+                put_json(f"jobs/{self.id}.json", self.data)
+            except Exception as e:
+                print(f"[job] save failed: {e}")

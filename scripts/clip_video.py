@@ -66,10 +66,28 @@ def main():
 
     work = ROOT / "out" / f"video-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
     work.mkdir(parents=True, exist_ok=True)
+    job = store.Job("video", args.name, "", args.url, args.source)
+    try:
+        run_clipping(args, cfg, vcfg, ai_cfg, post_status, work, job)
+    except Exception as e:
+        log(f"failed: {e}")
+        job.finish("failed", f"Failed: {str(e)[:200]}")
+        raise
+    finally:
+        if repo():
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def run_clipping(args, cfg, vcfg, ai_cfg, post_status, work, job):
     info = video_meta(args.url)
     title, channel = info.get("title", ""), info.get("channel") or args.name
+    vid = info.get("id", "")
+    job.update(title=title, creator=channel, views=info.get("view_count"), duration=info.get("duration"),
+               thumb=f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg" if vid else "")
+    job.note(f"Found {'on US trending' if args.source == 'trending' else 'new upload'}: {title} ({info.get('view_count') or 0:,} views)")
     log(f"{channel}: {title} ({(info.get('duration') or 0) / 60:.0f} min, {info.get('view_count') or 0:,} views)")
     src = work / "source.mp4"
+    job.step("download", f"Downloading the video ({(info.get('duration') or 0) / 60:.0f} min)")
     download(args.url, src, cfg["max_height"])
 
     db = loudness_db(src)
@@ -79,6 +97,7 @@ def main():
     has_replay = replay.max() > 0
     score = audio + (float(vcfg["replay_weight"]) * 4 * (replay - np.median(replay)) if has_replay else 0)
     log(f"scoring {n}s · most-replayed graph: {'yes' if has_replay else 'no'}")
+    job.step("moments", "Finding the best moments" + (" using YouTube's most-replayed graph" if has_replay else " from loud reactions"))
 
     b, a = int(cfg["seconds_before_peak"]), int(cfg["seconds_after_peak"])
     k = int(vcfg["candidates_per_video"]) if ai.enabled() else int(vcfg["clips_per_video"])
@@ -86,6 +105,7 @@ def main():
     saver = Saver(channel, f"clips-{slug(channel)}-{datetime.now(timezone.utc):%Y%m%d-%H%M}", f"{channel} · {title[:60]}")
     insights = store.get_json("state/insights.json", {}) if store.enabled() else {}
     kept = rejected = 0
+    job.step("ai", f"Claude is checking {len(peaks)} moments" if ai.enabled() else f"Cutting the top {len(peaks)} moments")
     upload_ts = info.get("timestamp") or datetime.now(timezone.utc).timestamp()
 
     for p in sorted(peaks, key=lambda i: -score[i]):
@@ -107,9 +127,13 @@ def main():
             "transcript": " ".join(w for _, _, w in words)[:600], "chat_sample": [],
         }
         meta["ai"] = ai.judge(meta, ai_cfg["model"], (insights or {}).get("summary", ""))
+        meta["job"] = job.id
+        job.update(checked=job.data["checked"] + 1)
         if ai.enabled() and meta["ai"]["by"] != "fallback" and meta["ai"]["score"] < float(ai_cfg["min_score"]):
             rejected += 1
             log(f"  skip ({meta['ai']['score']}/10): {meta['ai']['reason']}")
+            job.update(rejected=rejected)
+            job.note(f"Skipped a moment at {st // 60}:{st % 60:02d} ({meta['ai']['score']}/10): {meta['ai']['reason']}")
             (work / wide).unlink(missing_ok=True)
             continue
         files = [wide] + ([make_vertical(wide, work, base, cfg, words)] if cfg["make_vertical"] else [])
@@ -117,8 +141,14 @@ def main():
         log(f"  KEEP {meta['ai']['score']}/10 [{meta['ai']['category']}] {meta['ai']['title']}")
         saver.add(meta, [work / f for f in files])
         kept += 1
+        job.update(clips=kept)
+        job.step("clips", f"Clip made ({meta['ai']['score']}/10): {meta['ai']['title']}")
 
     log(f"done: {kept} clip(s), {rejected} rejected")
+    if kept:
+        job.step("post", {"queued": "Clips sent to the YouTube posting queue",
+                          "needs_approval": "Waiting for your OK (trending clip) - approve on the clip below",
+                          "off": "Saved (posting is not set up)"}[post_status])
     if kept and post_status == "queued" and repo():
         run(["gh", "workflow", "run", "publish.yml", "-R", repo()], timeout=60)
     if kept:
@@ -127,8 +157,7 @@ def main():
         if post_status == "needs_approval":
             lines.append("These came from US trending, so they wait for your OK. Open the bot screen and click Approve to post.")
         send_email(f"🎬 {kept} clips ready — {channel}", email_card("🎬 Video clips ready", lines, "Open clips", saver.url()))
-    if repo():
-        shutil.rmtree(work, ignore_errors=True)
+    job.finish("done", f"Finished: {kept} clip(s) made, {rejected} boring moment(s) skipped")
 
 
 if __name__ == "__main__":

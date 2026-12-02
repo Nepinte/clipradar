@@ -383,6 +383,9 @@ def main():
     log(f"storage: {'private (R2)' if saver.private else 'GitHub Releases'} · AI: {'Claude ' + ai_cfg['model'] if ai.enabled() else 'off'}"
         f" · auto-post: {'on' if will_post else 'off'}")
 
+    job = store.Job("live", args.name, stream_title or f"{args.name} live", live_url(args.url), "live",
+                    platform=platform_of(args.url), minutes=minutes)
+    job.note(f"{args.name} went live on {platform_of(args.url).title()}")
     chat = None
     if platform_of(args.url) == "twitch" and twitch_channel(args.url):
         chat = TwitchChat(twitch_channel(args.url), cfg["chat_hype_words"])
@@ -401,6 +404,9 @@ def main():
             thr = float(cfg.get("candidate_sensitivity", 1.8)) if ai.enabled() else float(cfg["sensitivity"])
             peaks = pick_peaks(score, n_cand, int(cfg["min_gap_seconds"]), thr, b, a)
             log(f"{chunk.name}: {len(db)}s, best signal {score.max():.1f}, {len(peaks)} candidate(s)")
+            job.step("moments", f"Checked {len(db) // 60} more minutes: {len(peaks)} hype moment(s)")
+            if peaks:
+                job.step("ai", f"Claude is checking {len(peaks)} moment(s)" if ai.enabled() else f"Cutting {len(peaks)} moment(s)")
             kept = 0
             for p in sorted(peaks, key=lambda i: -score[i]):
                 if kept >= int(cfg["max_clips_per_chunk"]):
@@ -422,9 +428,13 @@ def main():
                     "chat_sample": chat.sample(wall_start + st, wall_start + en) if chat else [],
                 }
                 meta["ai"] = ai.judge(meta, ai_cfg["model"], insights_summary)
+                meta["job"] = job.id
+                job.update(checked=job.data["checked"] + 1)
                 if ai.enabled() and meta["ai"]["by"] != "fallback" and meta["ai"]["score"] < float(ai_cfg["min_score"]):
                     stats["rejected"] += 1
                     log(f"  skip ({meta['ai']['score']}/10 {meta['ai']['category']}): {meta['ai']['reason']}")
+                    job.update(rejected=stats["rejected"])
+                    job.note(f"Skipped a moment ({meta['ai']['score']}/10): {meta['ai']['reason']}")
                     (work / wide).unlink(missing_ok=True)
                     continue
                 files = [wide]
@@ -434,6 +444,10 @@ def main():
                 log(f"  KEEP {meta['ai']['score']}/10 [{meta['ai']['category']}] {meta['ai']['title']}")
                 saver.add(meta, [work / f for f in files])
                 kept += 1
+                job.update(clips=len(saver.clips))
+                job.step("clips", f"Clip made ({meta['ai']['score']}/10): {meta['ai']['title']}")
+                if will_post:
+                    job.step("post", "Sent to the YouTube posting queue")
                 if repo():
                     for f in files:
                         (work / f).unlink(missing_ok=True)
@@ -466,6 +480,7 @@ def main():
                 continue
             run_id += 1
             rec = Recorder(src, work, run_id, chunk_s)
+            job.step("recording", "Recording the stream" if run_id == 1 else "Reconnected, still recording")
         for c in rec.finished_chunks():
             handle(*c)
         if time.time() >= deadline:
@@ -479,6 +494,7 @@ def main():
     if chat:
         chat.stop_flag = True
     n = len(saver.clips)
+    job.finish("done", f"Stream done: {n} clip(s) made, {stats['rejected']} boring moment(s) skipped")
     log(f"done: {n} clip(s) kept, {stats['rejected']} of {stats['candidates']} candidates rejected by AI")
     if will_post and n and repo():
         p = run(["gh", "workflow", "run", "publish.yml", "-R", repo()], timeout=60)
