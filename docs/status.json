@@ -1,5 +1,27 @@
 {
-  "updated_at": null,
-  "heartbeat": null,
-  "streamers": {}
+  "updated_at": "2026-12-03T09:27:38+00:00",
+  "heartbeat": "2026-12-03",
+  "streamers": {
+    "xqc": {
+      "name": "xQc",
+      "url": "https://www.twitch.tv/xqc",
+      "platform": "twitch",
+      "auto_clip": true,
+      "state": "offline"
+    },
+    "adin-ross": {
+      "name": "Adin Ross",
+      "url": "https://kick.com/adinross",
+      "platform": "kick",
+      "auto_clip": true,
+      "state": "offline"
+    },
+    "ishowspeed": {
+      "name": "IShowSpeed",
+      "url": "https://www.youtube.com/@IShowSpeed",
+      "platform": "youtube",
+      "auto_clip": false,
+      "state": "offline"
+    }
+  }
 }
