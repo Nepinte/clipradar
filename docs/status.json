@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-06T01:57:02+00:00",
+  "updated_at": "2026-12-06T09:45:52+00:00",
   "heartbeat": "2026-12-06",
   "streamers": {
     "xqc": {
@@ -8,7 +8,7 @@
       "platform": "twitch",
       "auto_clip": true,
       "live_since": "2026-12-05T20:54:22+00:00",
-      "title": "xQc (live) 2026-12-06 01:57",
+      "title": "xQc (live) 2026-12-06 09:45",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
       "video_id": "321765950816",
       "state": "live"
