@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-07T00:20:37+00:00",
+  "updated_at": "2026-12-07T08:35:28+00:00",
   "heartbeat": "2026-12-07",
   "streamers": {
     "xqc": {
@@ -8,7 +8,7 @@
       "platform": "twitch",
       "auto_clip": true,
       "live_since": "2026-12-07T00:20:37+00:00",
-      "title": "xQc (live) 2026-12-07 00:20",
+      "title": "xQc (live) 2026-12-07 08:35",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
       "video_id": "321484359390",
       "state": "live"
@@ -25,7 +25,8 @@
       "url": "https://www.youtube.com/@IShowSpeed",
       "platform": "youtube",
       "auto_clip": false,
-      "state": "offline"
+      "state": "offline",
+      "error": "ERROR: [youtube] FWJVFJXMqPU: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://git"
     }
   }
 }
