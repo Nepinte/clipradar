@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-08T07:36:22+00:00",
+  "updated_at": "2026-12-08T19:44:53+00:00",
   "heartbeat": "2026-12-08",
   "streamers": {
     "xqc": {
@@ -26,8 +26,7 @@
       "url": "https://www.youtube.com/@IShowSpeed",
       "platform": "youtube",
       "auto_clip": false,
-      "state": "offline",
-      "error": "ERROR: [youtube] DsT5ukdmwcs: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://git"
+      "state": "offline"
     }
   }
 }
