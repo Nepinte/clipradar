@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-07T22:05:48+00:00",
-  "heartbeat": "2026-12-07",
+  "updated_at": "2026-12-08T07:36:22+00:00",
+  "heartbeat": "2026-12-08",
   "streamers": {
     "xqc": {
       "name": "xQc",
@@ -8,11 +8,11 @@
       "platform": "twitch",
       "auto_clip": true,
       "live_since": "2026-12-07T00:20:37+00:00",
+      "ended_at": "2026-12-07T22:05:48+00:00",
       "title": "xQc (live) 2026-12-07 08:35",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
       "video_id": "321484359390",
-      "state": "offline",
-      "ended_at": "2026-12-07T22:05:48+00:00"
+      "state": "offline"
     },
     "adin-ross": {
       "name": "Adin Ross",
@@ -26,7 +26,8 @@
       "url": "https://www.youtube.com/@IShowSpeed",
       "platform": "youtube",
       "auto_clip": false,
-      "state": "offline"
+      "state": "offline",
+      "error": "ERROR: [youtube] DsT5ukdmwcs: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://git"
     }
   }
 }
