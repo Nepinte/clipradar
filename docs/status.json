@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-16T06:09:45+00:00",
+  "updated_at": "2026-12-16T17:05:26+00:00",
   "heartbeat": "2026-12-16",
   "streamers": {
     "xqc": {
@@ -11,7 +11,8 @@
       "title": "xQc (live) 2026-12-16 06:09",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
       "video_id": "321686532956",
-      "state": "live"
+      "state": "offline",
+      "ended_at": "2026-12-16T17:05:26+00:00"
     },
     "adin-ross": {
       "name": "Adin Ross",
