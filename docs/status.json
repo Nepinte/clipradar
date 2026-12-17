@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T10:09:20+00:00",
+  "updated_at": "2026-12-17T23:52:58+00:00",
   "heartbeat": "2026-12-17",
   "streamers": {
     "xqc": {
@@ -7,12 +7,11 @@
       "url": "https://www.twitch.tv/xqc",
       "platform": "twitch",
       "auto_clip": true,
-      "live_since": "2026-12-17T03:22:30+00:00",
-      "title": "xQc (live) 2026-12-17 03:22",
+      "live_since": "2026-12-17T23:52:58+00:00",
+      "title": "xQc (live) 2026-12-17 23:52",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
-      "video_id": "321937270112",
-      "state": "offline",
-      "ended_at": "2026-12-17T10:09:20+00:00"
+      "video_id": "321647791326",
+      "state": "live"
     },
     "adin-ross": {
       "name": "Adin Ross",
