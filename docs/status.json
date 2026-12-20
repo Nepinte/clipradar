@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20T02:06:07+00:00",
+  "updated_at": "2026-12-20T07:57:03+00:00",
   "heartbeat": "2026-12-20",
   "streamers": {
     "xqc": {
@@ -11,7 +11,8 @@
       "title": "xQc (live) 2026-12-20 02:06",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
       "video_id": "321739262556",
-      "state": "live"
+      "state": "offline",
+      "ended_at": "2026-12-20T07:57:03+00:00"
     },
     "adin-ross": {
       "name": "Adin Ross",
@@ -25,7 +26,8 @@
       "url": "https://www.youtube.com/@IShowSpeed",
       "platform": "youtube",
       "auto_clip": false,
-      "state": "offline"
+      "state": "offline",
+      "error": "ERROR: [youtube] ol9DSmr-ipU: Video unavailable. This content isn’t available."
     }
   }
 }
