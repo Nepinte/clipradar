@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-27T09:31:26+00:00",
+  "updated_at": "2026-12-27T20:53:02+00:00",
   "heartbeat": "2026-12-27",
   "streamers": {
     "xqc": {
@@ -7,12 +7,11 @@
       "url": "https://www.twitch.tv/xqc",
       "platform": "twitch",
       "auto_clip": true,
-      "live_since": "2026-12-26T23:42:26+00:00",
-      "title": "xQc (live) 2026-12-27 02:51",
+      "live_since": "2026-12-27T20:53:02+00:00",
+      "title": "xQc (live) 2026-12-27 20:53",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
-      "video_id": "321839210076",
-      "state": "offline",
-      "ended_at": "2026-12-27T09:31:26+00:00"
+      "video_id": "321852197212",
+      "state": "live"
     },
     "adin-ross": {
       "name": "Adin Ross",
@@ -26,7 +25,8 @@
       "url": "https://www.youtube.com/@IShowSpeed",
       "platform": "youtube",
       "auto_clip": false,
-      "state": "offline"
+      "state": "offline",
+      "error": "ERROR: [youtube] QmMJgqAf_vk: Failed to extract any player response; please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out the appropriate issue template. Confirm you are on the latest version using  yt-dlp -U"
     }
   }
 }
