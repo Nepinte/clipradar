@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T16:36:30+00:00",
+  "updated_at": "2026-12-29T22:22:47+00:00",
   "heartbeat": "2026-12-29",
   "streamers": {
     "xqc": {
@@ -19,11 +19,11 @@
       "url": "https://kick.com/adinross",
       "platform": "kick",
       "auto_clip": true,
-      "state": "live",
+      "live_since": "2026-12-29T16:36:30+00:00",
       "title": "Cookies 2026-12-29 16:36",
-      "thumbnail": "",
       "video_id": "146319068",
-      "live_since": "2026-12-29T16:36:30+00:00"
+      "state": "offline",
+      "ended_at": "2026-12-29T22:22:47+00:00"
     },
     "ishowspeed": {
       "name": "IShowSpeed",
