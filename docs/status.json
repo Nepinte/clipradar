@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T08:18:14+00:00",
+  "updated_at": "2026-12-29T16:36:30+00:00",
   "heartbeat": "2026-12-29",
   "streamers": {
     "xqc": {
@@ -19,15 +19,18 @@
       "url": "https://kick.com/adinross",
       "platform": "kick",
       "auto_clip": true,
-      "state": "offline"
+      "state": "live",
+      "title": "Cookies 2026-12-29 16:36",
+      "thumbnail": "",
+      "video_id": "146319068",
+      "live_since": "2026-12-29T16:36:30+00:00"
     },
     "ishowspeed": {
       "name": "IShowSpeed",
       "url": "https://www.youtube.com/@IShowSpeed",
       "platform": "youtube",
       "auto_clip": false,
-      "state": "offline",
-      "error": "ERROR: [youtube] QmMJgqAf_vk: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://git"
+      "state": "offline"
     }
   }
 }
