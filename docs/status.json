@@ -1,18 +1,17 @@
 {
-  "updated_at": "2026-12-29T22:22:47+00:00",
-  "heartbeat": "2026-12-29",
+  "updated_at": "2026-12-30T02:49:48+00:00",
+  "heartbeat": "2026-12-30",
   "streamers": {
     "xqc": {
       "name": "xQc",
       "url": "https://www.twitch.tv/xqc",
       "platform": "twitch",
       "auto_clip": true,
-      "live_since": "2026-12-27T20:53:02+00:00",
-      "ended_at": "2026-12-28T06:57:44+00:00",
-      "title": "xQc (live) 2026-12-28 00:21",
+      "live_since": "2026-12-30T02:49:48+00:00",
+      "title": "xQc (live) 2026-12-30 02:49",
       "thumbnail": "https://static-cdn.jtvnw.net/previews-ttv/live_user_xqc-0x0.jpg",
-      "video_id": "321852197212",
-      "state": "offline"
+      "video_id": "321817710302",
+      "state": "live"
     },
     "adin-ross": {
       "name": "Adin Ross",
@@ -20,10 +19,10 @@
       "platform": "kick",
       "auto_clip": true,
       "live_since": "2026-12-29T16:36:30+00:00",
+      "ended_at": "2026-12-29T22:22:47+00:00",
       "title": "Cookies 2026-12-29 16:36",
       "video_id": "146319068",
-      "state": "offline",
-      "ended_at": "2026-12-29T22:22:47+00:00"
+      "state": "offline"
     },
     "ishowspeed": {
       "name": "IShowSpeed",
